@@ -139,7 +139,8 @@ async function runYouTube(
   job: RunningJob,
   filePath: string,
   account: AccountPublic,
-  content: ReturnType<typeof effectiveContent>
+  content: ReturnType<typeof effectiveContent>,
+  isShort: boolean = true
 ): Promise<void> {
   updatePlatform(job, 'youtube', { status: 'uploading', percent: 0 });
 
@@ -152,7 +153,8 @@ async function runYouTube(
           title: content.title,
           description: content.description,
           hashtags: content.hashtags,
-          privacy: content.privacy === 'private' ? 'private' : 'public'
+          privacy: content.privacy === 'private' ? 'private' : 'public',
+          isShort
         },
         (e) => {
           if (job.cancelRequested) return;
@@ -665,10 +667,18 @@ function startPublishJob(
       (async () => {
         // ===== 預處理階段：自動轉檔（圖文模式跳過）=====
         let uploadPath = args.filePath;
+        // v0.12.0：自動偵測比例 — 橫式（寬>高）→ YouTube 走一般影片、用原檔不轉 9:16
+        let ytIsShort = true;
         if (postType === 'video') {
           try {
             const spec = await probeMedia(args.filePath);
             if (spec.type === 'video') {
+              if (spec.width > spec.height) {
+                ytIsShort = false;
+                console.log(
+                  `[publish] 偵測為橫式影片（${spec.width}×${spec.height}）→ YouTube 以一般影片上傳（原檔）`
+                );
+              }
               const validations = validateForPlatforms(spec);
               const enabledPlatforms = new Set(platforms);
               const needsTranscode = validations.some(
@@ -750,7 +760,9 @@ function startPublishJob(
                   privacy: 'private' as const
                 }
               : content;
-            run = runYouTube(job, uploadPath, account, ytContent);
+            // v0.12.0：橫式一般影片用原檔（不吃 9:16 轉檔結果）；直式 Shorts 照舊
+            const ytPath = ytIsShort ? uploadPath : args.filePath;
+            run = runYouTube(job, ytPath, account, ytContent, ytIsShort);
           } else if (platform === 'facebook') {
             // v0.6.0：tri-state mode
             //   video → Reels API；image / carousel → photo API（FB photo API 自動處理單/多圖）

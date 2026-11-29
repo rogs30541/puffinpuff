@@ -169,6 +169,8 @@ export interface PlatformValidation {
   compatible: boolean;
   needsTranscode: boolean;
   reasons: string[]; // 不符的原因
+  /** v0.12.0：補充說明（非不相容），例：橫式影片將以一般影片上傳 */
+  note?: string;
 }
 
 // 平台規格設定（時長限制以官方最新政策為準，2026-05 校對）
@@ -208,9 +210,32 @@ export function validateForPlatforms(spec: MediaSpec): PlatformValidation[] {
     }));
   }
 
+  // v0.12.0：橫式影片（寬 > 高）→ YouTube 走「一般影片」而非 Shorts：
+  //   不限 9:16、不限 180 秒、不轉檔用原檔（FB/IG Reels 仍要求 9:16）
+  const isLandscape = spec.width > spec.height;
+
   return (Object.keys(PLATFORM_SPECS) as Array<keyof typeof PLATFORM_SPECS>).map(
     (platform) => {
       const target = PLATFORM_SPECS[platform];
+
+      if (platform === 'youtube' && isLandscape) {
+        const reasons: string[] = [];
+        const sizeMB = spec.fileSizeBytes / (1024 * 1024);
+        if (sizeMB > target.maxSizeMB) {
+          reasons.push(`大小 ${sizeMB.toFixed(0)}MB（需 ≤ ${target.maxSizeMB}MB）`);
+        }
+        if (spec.durationSec < 1) {
+          reasons.push(`時長 ${spec.durationSec.toFixed(1)}s（需 ≥ 1s）`);
+        }
+        return {
+          platform,
+          compatible: reasons.length === 0,
+          needsTranscode: false,
+          reasons,
+          note: `偵測為橫式（${spec.aspectRatio}）→ 以一般影片上傳（非 Shorts），用原檔、不限 3 分鐘；YouTube 未驗證帳號單片上限 15 分鐘`
+        };
+      }
+
       const reasons: string[] = [];
       let needsTranscode = false;
 

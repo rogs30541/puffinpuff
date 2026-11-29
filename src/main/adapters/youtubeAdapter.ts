@@ -73,6 +73,8 @@ export interface YouTubeUploadArgs {
   description: string;
   hashtags: string;
   privacy: 'public' | 'private' | 'unlisted';
+  /** v0.12.0：false = 橫式一般影片（不加 #Shorts、網址用 watch）；預設 true = Shorts */
+  isShort?: boolean;
 }
 
 export interface YouTubeUploadResult {
@@ -116,9 +118,11 @@ export async function uploadToYouTube(
   const tags = extractTags(args.hashtags);
 
   // 在 description 末尾加 #Shorts 確保被識別為 Shorts（只有當原本有描述時才加）
+  // v0.12.0：橫式一般影片（isShort === false）不加 #Shorts
+  const isShort = args.isShort !== false;
   const finalDescription =
-    description.trim().length === 0
-      ? ''
+    !isShort || description.trim().length === 0
+      ? description
       : /#shorts/i.test(description)
         ? description
         : description + '\n#Shorts';
@@ -161,7 +165,9 @@ export async function uploadToYouTube(
 
   return {
     videoId: data.id,
-    url: `https://youtube.com/shorts/${data.id}`,
+    url: isShort
+      ? `https://youtube.com/shorts/${data.id}`
+      : `https://www.youtube.com/watch?v=${data.id}`,
     privacyStatus: data.status?.privacyStatus ?? args.privacy
   };
 }

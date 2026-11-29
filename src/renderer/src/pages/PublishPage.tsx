@@ -139,6 +139,9 @@ function ValidationCard({ v }: { v: PlatformValidation }) {
           ))}
         </Stack>
       )}
+      {v.note && (
+        <Text size="xs" c="dimmed" mt="xs">ℹ {v.note}</Text>
+      )}
     </Card>
   );
 }

@@ -113,6 +113,8 @@ export interface PlatformValidation {
   compatible: boolean;
   needsTranscode: boolean;
   reasons: string[];
+  /** v0.12.0：補充說明（非不相容），例：橫式影片將以一般影片上傳 */
+  note?: string;
 }
 
 export interface ProbedMedia {
