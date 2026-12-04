@@ -156,6 +156,8 @@ function classifyTunnelError(stderr: string): TunnelErrorKind {
   if (/1015/.test(stderr)) return 'rate_limit';
   if (/429\s*Too Many Requests/i.test(stderr)) return 'rate_limit';
   if (/Too Many Requests/i.test(stderr) && /QuickTunnel/i.test(stderr)) return 'rate_limit';
+  // v0.12.1：cloudflared 新版訊息「quick tunnel provisioning failed with status 429: [10000] Tunnelstore request failed」
+  if (/status\s*429/i.test(stderr) || /Tunnelstore request failed/i.test(stderr)) return 'rate_limit';
   return 'unknown';
 }
 

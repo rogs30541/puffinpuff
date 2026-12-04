@@ -4,6 +4,15 @@
 
 ---
 
+## v0.12.1 — 2026-12-04 — 修 IG 發布 quick tunnel 限流誤判
+
+### 🐛 修復
+- cloudflared 新版的限流訊息（`status 429: [10000] Tunnelstore request failed`）
+  沒被認成限流，被當成「檔案壞掉」→ 每次失敗都重下載 cloudflared 再重試，
+  多打的請求讓限流更久。現在正確認成限流：不重下載，改等待後重試，並提示改用 Named Tunnel
+
+---
+
 ## v0.12.0 — 2026-11-30 — YouTube 支援橫式長片（自動偵測比例）
 
 ### ✨ 新增
