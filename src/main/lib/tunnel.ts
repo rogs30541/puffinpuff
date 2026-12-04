@@ -286,14 +286,23 @@ export async function serveFileViaCloudflareTunnel(
 ): Promise<TunneledFile> {
   // v0.5.0：根據設定模式分派；v0.8.0 加 s3 物件儲存分支
   const mode = getTunnelMode();
-  if (mode === 's3') {
-    const { hostFileViaS3 } = await import('./s3MediaHost');
-    return await hostFileViaS3(opts);
+  console.log(`[tunnel] 發布使用通道模式：${mode}`);
+  // v0.12.2：錯誤訊息標上當下讀到的通道模式（診斷「設成 Named 卻跑 Quick」）
+  const label = mode === 's3' ? '雲端物件儲存' : mode === 'named-cloudflare' ? 'Named Tunnel' : 'Quick Tunnel';
+  try {
+    if (mode === 's3') {
+      const { hostFileViaS3 } = await import('./s3MediaHost');
+      return await hostFileViaS3(opts);
+    }
+    if (mode === 'named-cloudflare') {
+      return await serveViaNamedCloudflareTunnel(opts);
+    }
+    return await serveViaQuickCloudflareTunnel(opts);
+  } catch (e) {
+    const err = e instanceof Error ? e : new Error(String(e));
+    err.message = `［通道模式：${label}］${err.message}`;
+    throw err;
   }
-  if (mode === 'named-cloudflare') {
-    return await serveViaNamedCloudflareTunnel(opts);
-  }
-  return await serveViaQuickCloudflareTunnel(opts);
 }
 
 async function serveViaQuickCloudflareTunnel(
