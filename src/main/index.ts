@@ -29,6 +29,7 @@ import { registerWatchersHandlers } from './ipc/watchersHandlers';
 import { registerTunnelHandlers } from './ipc/tunnelHandlers';
 import { registerCredentialsHandlers } from './ipc/credentialsHandlers';
 import { registerTemplatesHandlers } from './ipc/templatesHandlers';
+import { registerEngagementHandlers } from './ipc/engagementHandlers';
 import { registerUpdateHandlers, scheduleStartupUpdateCheck } from './ipc/updateHandlers';
 import { startAllWatchers, stopAllWatchers } from './lib/folderWatcher';
 import { existsSync as fsExistsSync, writeFileSync as fsWriteFileSync } from 'node:fs';
@@ -305,6 +306,7 @@ app.whenReady().then(async () => {
   registerTunnelHandlers();
   registerCredentialsHandlers();
   registerTemplatesHandlers();
+  registerEngagementHandlers(); // v0.13.0：留言與私訊
   registerUpdateHandlers(); // v0.10.1：自動更新
   scheduleStartupUpdateCheck(() => mainWindow?.webContents ?? null);
 

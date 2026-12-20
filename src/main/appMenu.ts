@@ -1,6 +1,6 @@
 import { app, BrowserWindow, dialog, Menu, MenuItemConstructorOptions, shell } from 'electron';
 
-type NavTarget = 'publish' | 'schedule' | 'history' | 'accounts' | 'templates' | 'settings';
+type NavTarget = 'publish' | 'schedule' | 'history' | 'accounts' | 'templates' | 'settings' | 'inbox';
 
 function sendNav(target: NavTarget): void {
   const win = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0];
@@ -62,7 +62,8 @@ export function buildApplicationMenu(): Menu {
         { label: '歷史', accelerator: 'CommandOrControl+3', click: () => sendNav('history') },
         { label: '帳號', accelerator: 'CommandOrControl+4', click: () => sendNav('accounts') },
         { label: '範本', accelerator: 'CommandOrControl+5', click: () => sendNav('templates') },
-        { label: '設定', accelerator: 'CommandOrControl+6', click: () => sendNav('settings') }
+        { label: '設定', accelerator: 'CommandOrControl+6', click: () => sendNav('settings') },
+        { label: '互動', accelerator: 'CommandOrControl+7', click: () => sendNav('inbox') }
       ]
     },
     {

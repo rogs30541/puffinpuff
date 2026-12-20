@@ -166,6 +166,7 @@ async function refreshSingleToken(
             expiresAt: null,
             metadata: {
               thumbnail: ig.profile_picture_url ?? null,
+              igName: ig.name ?? null, // 續期後保留暱稱
               linkedPageId: page.id,
               linkedPageName: page.name,
               userName: tokenInfo.fbUserName

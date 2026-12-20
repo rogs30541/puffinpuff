@@ -133,12 +133,16 @@ export interface MetaConnectResult {
   instagramAccounts: AccountPublic[];
 }
 
-export async function connectMetaAccount(): Promise<MetaConnectResult> {
+export async function connectMetaAccount(
+  opts: { configId?: string } = {}
+): Promise<MetaConnectResult> {
   if (activeAuthWindow) {
     throw new Error('已有進行中的 Meta 授權流程，請完成或取消後再試');
   }
 
-  const creds = loadCredentials();
+  const base = loadCredentials();
+  // v0.13.0：留言／私訊用另一組登入設定，發布用的設定不動
+  const creds = opts.configId ? { ...base, config_id: opts.configId } : base;
   const state = randomBytes(16).toString('hex');
   const authUrl = buildAuthUrl(creds, state);
   console.log('[meta-oauth] opening dialog:', authUrl);

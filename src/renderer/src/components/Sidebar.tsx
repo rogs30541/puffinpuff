@@ -9,12 +9,13 @@ import {
   IconSettings,
   IconClipboardText,
   IconRefresh,
+  IconMessageCircle,
   IconDownload,
   IconRocket,
   type Icon
 } from '@tabler/icons-react';
 
-export type PageKey = 'publish' | 'schedule' | 'history' | 'accounts' | 'templates' | 'settings';
+export type PageKey = 'publish' | 'schedule' | 'history' | 'accounts' | 'templates' | 'settings' | 'inbox';
 
 interface NavItem {
   key: PageKey;
@@ -27,6 +28,7 @@ const NAV_ITEMS: NavItem[] = [
   { key: 'publish', label: '發布', icon: IconSparkles, shortcut: 'Ctrl 1' },
   { key: 'schedule', label: '排程', icon: IconCalendarEvent, shortcut: 'Ctrl 2' },
   { key: 'history', label: '歷史', icon: IconHistory, shortcut: 'Ctrl 3' },
+  { key: 'inbox', label: '互動', icon: IconMessageCircle, shortcut: 'Ctrl 7' },
   { key: 'accounts', label: '帳號', icon: IconUserCircle, shortcut: 'Ctrl 4' },
   { key: 'templates', label: '範本', icon: IconClipboardText, shortcut: 'Ctrl 5' },
   { key: 'settings', label: '設定', icon: IconSettings, shortcut: 'Ctrl 6' }

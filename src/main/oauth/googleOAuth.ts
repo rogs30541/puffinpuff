@@ -19,6 +19,9 @@ const SCOPES = [
   'https://www.googleapis.com/auth/youtube.readonly'
 ];
 
+/** v0.13.0：留言管理才需要，只在使用者於「互動」頁授權時要求 */
+const ENGAGEMENT_SCOPE = 'https://www.googleapis.com/auth/youtube.force-ssl';
+
 let activeServer: Server | null = null;
 // v0.10.3：取消授權時立即 reject pending promise（原本只關 server，renderer 會永遠懸著）
 let activeCancel: (() => void) | null = null;
@@ -42,7 +45,9 @@ export interface GoogleConnectResult {
   account: AccountPublic;
 }
 
-export async function connectGoogleAccount(): Promise<GoogleConnectResult> {
+export async function connectGoogleAccount(
+  opts: { engagement?: boolean } = {}
+): Promise<GoogleConnectResult> {
   if (activeServer) {
     throw new Error('已有進行中的 Google 授權流程，請完成或取消後再試一次');
   }
@@ -149,7 +154,7 @@ export async function connectGoogleAccount(): Promise<GoogleConnectResult> {
         const authUrl = oauth.generateAuthUrl({
           access_type: 'offline',
           prompt: 'consent',
-          scope: SCOPES,
+          scope: opts.engagement ? [...SCOPES, ENGAGEMENT_SCOPE] : SCOPES,
           code_challenge_method: 'S256' as never,
           code_challenge: pkce.codeChallenge
         });

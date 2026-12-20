@@ -93,6 +93,18 @@ const api: PuffinAPI = {
       }>
   },
 
+  engagement: {
+    comments: (id) => ipcRenderer.invoke('engagement:comments', id),
+    reply: (id, commentId, text) => ipcRenderer.invoke('engagement:reply', id, commentId, text),
+    moderate: (id, commentId, action) =>
+      ipcRenderer.invoke('engagement:moderate', id, commentId, action),
+    conversations: (id) => ipcRenderer.invoke('engagement:conversations', id),
+    send: (id, recipientId, text) => ipcRenderer.invoke('engagement:send', id, recipientId, text),
+    getMetaConfigId: () => ipcRenderer.invoke('engagement:getMetaConfigId'),
+    authorize: (platform, metaConfigId) =>
+      ipcRenderer.invoke('engagement:authorize', platform, metaConfigId)
+  },
+
   media: {
     probe: (filePath: string) =>
       ipcRenderer.invoke('media:probe', filePath) as Promise<ProbedMedia>,

@@ -115,12 +115,21 @@ export interface ThreadsConnectResult {
   threadsAccounts: AccountPublic[];
 }
 
-export async function connectThreadsAccount(): Promise<ThreadsConnectResult> {
+export async function connectThreadsAccount(
+  opts: { engagement?: boolean } = {}
+): Promise<ThreadsConnectResult> {
   if (activeAuthWindow) {
     throw new Error('已有進行中的 Threads 授權流程，請完成或取消後再試');
   }
 
-  const creds = loadCredentials();
+  const base = loadCredentials();
+  // v0.13.0：留言管理權限只在「互動」頁授權時要求
+  const creds = opts.engagement
+    ? {
+        ...base,
+        scopes: [...new Set([...base.scopes, 'threads_read_replies', 'threads_manage_replies'])]
+      }
+    : base;
   const state = randomBytes(16).toString('hex');
   const authUrl = buildAuthUrl(creds, state);
 

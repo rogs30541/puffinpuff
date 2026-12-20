@@ -76,6 +76,47 @@ export function accountLabel(
   return `${a.displayName}（${nick}）`;
 }
 
+// ===== v0.13.0：留言與私訊 =====
+
+/** reject／approve 只有 YouTube；reject 後無法復原 */
+export type CommentAction = 'hide' | 'delete' | 'reject' | 'approve';
+
+export interface InboxComment {
+  id: string;
+  author: string;
+  text: string;
+  createdAt: number;
+  isMine: boolean;
+  hidden: boolean;
+  /** YouTube 待審核留言 */
+  held: boolean;
+  postTitle: string;
+  postUrl: string | null;
+  actions: CommentAction[];
+  replies: InboxComment[];
+}
+
+export interface InboxMessage {
+  id: string;
+  text: string;
+  createdAt: number;
+  isMine: boolean;
+}
+
+export interface InboxConversation {
+  id: string;
+  recipientId: string | null;
+  name: string;
+  updatedAt: number;
+  /** 可回覆期限（對方最後一則訊息後 24 小時）；null＝對方沒有傳過訊息 */
+  replyUntil: number | null;
+  messages: InboxMessage[];
+}
+
+export type EngagementResult<T> =
+  | { ok: true; data: T }
+  | { ok: false; kind: 'permission' | 'error'; message: string };
+
 export interface MetaConnectResult {
   user: { id: string; name: string };
   facebookAccounts: AccountPublic[];
@@ -246,7 +287,7 @@ export const PLATFORM_LIMITS = {
   tiktok: { title: 2200, description: 0 }
 } as const;
 
-export type NavTarget = 'publish' | 'schedule' | 'history' | 'accounts' | 'templates' | 'settings';
+export type NavTarget = 'publish' | 'schedule' | 'history' | 'accounts' | 'templates' | 'settings' | 'inbox';
 
 export type PublishPlatformStatus =
   | 'pending'
@@ -738,6 +779,20 @@ export interface PuffinAPI {
       data?: unknown;
       message: string;
     }>;
+  };
+  /** v0.13.0：留言與私訊 */
+  engagement: {
+    comments(accountId: number): Promise<EngagementResult<InboxComment[]>>;
+    reply(accountId: number, commentId: string, text: string): Promise<EngagementResult<void>>;
+    moderate(
+      accountId: number,
+      commentId: string,
+      action: CommentAction | 'unhide'
+    ): Promise<EngagementResult<void>>;
+    conversations(accountId: number): Promise<EngagementResult<InboxConversation[]>>;
+    send(accountId: number, recipientId: string, text: string): Promise<EngagementResult<void>>;
+    getMetaConfigId(): Promise<string>;
+    authorize(platform: Platform, metaConfigId?: string): Promise<EngagementResult<void>>;
   };
   media: {
     probe(filePath: string): Promise<ProbedMedia>;

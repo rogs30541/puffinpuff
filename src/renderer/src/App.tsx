@@ -6,6 +6,7 @@ import { SchedulePage } from './pages/SchedulePage';
 import { HistoryPage } from './pages/HistoryPage';
 import { AccountsPage } from './pages/AccountsPage';
 import { TemplatesPage } from './pages/TemplatesPage';
+import { InboxPage } from './pages/InboxPage';
 import { SettingsPage } from './pages/SettingsPage';
 
 
@@ -39,6 +40,8 @@ export function App() {
         return <SchedulePage />;
       case 'history':
         return <HistoryPage onLoadDraft={handleLoadDraft} />;
+      case 'inbox':
+        return <InboxPage />;
       case 'accounts':
         return <AccountsPage />;
       case 'templates':

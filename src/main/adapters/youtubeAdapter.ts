@@ -21,7 +21,7 @@ function loadCredentials(): GoogleCredentials {
   return loadCredentialsJson('google') as GoogleCredentials;
 }
 
-function buildOAuthClient(accountId: number): OAuth2Client {
+export function buildOAuthClient(accountId: number): OAuth2Client {
   const account = getAccountById(accountId);
   if (!account) throw new Error(`找不到 YouTube 帳號 id=${accountId}`);
 

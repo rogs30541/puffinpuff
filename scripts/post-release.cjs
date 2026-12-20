@@ -71,7 +71,7 @@ if (!isPublic) {
       '',
       '由 release:win 自動 commit（打包成功後）',
       '',
-      'Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>'
+      'Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>'
     ].join('\n');
     run(`git commit -m "${msg.replace(/"/g, '\\"').split('\n').join('" -m "')}"`);
   } else {
