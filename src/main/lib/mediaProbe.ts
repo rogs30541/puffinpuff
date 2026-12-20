@@ -196,9 +196,22 @@ const PLATFORM_SPECS = {
     minDuration: 3,
     maxDuration: 180,
     ratio: '9:16',
-    maxSizeMB: 1024
+    // 不擋大小：超過 IG_COMPRESS_OVER_MB 發布時會自動壓縮
+    maxSizeMB: Infinity
   }
 };
+
+/** IG：超過這個大小就壓到約 90MB 再上傳 */
+export const IG_COMPRESS_OVER_MB = 100;
+/** IG API 官方硬上限（IG User Media 文件，2026-12 查證） */
+export const IG_API_MAX_MB = 300;
+const IG_API_MAX_BITRATE = 25_000_000;
+
+export function needsInstagramCompress(spec: VideoSpec): boolean {
+  return (
+    spec.fileSizeBytes > IG_COMPRESS_OVER_MB * 1024 * 1024 || spec.bitrate > IG_API_MAX_BITRATE
+  );
+}
 
 export function validateForPlatforms(spec: MediaSpec): PlatformValidation[] {
   if (spec.type !== 'video') {
@@ -266,7 +279,12 @@ export function validateForPlatforms(spec: MediaSpec): PlatformValidation[] {
         platform,
         compatible: reasons.length === 0,
         needsTranscode,
-        reasons
+        reasons,
+        ...(platform === 'instagram' && needsInstagramCompress(spec)
+          ? {
+              note: `原檔 ${sizeMB.toFixed(0)}MB、${(spec.bitrate / 1_000_000).toFixed(0)}Mbps → 發布 IG 時自動壓到約 90MB 以內，原檔不會被改動`
+            }
+          : {})
       };
     }
   );

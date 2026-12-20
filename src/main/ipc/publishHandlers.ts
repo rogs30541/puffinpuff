@@ -3,8 +3,8 @@ import { randomBytes } from 'node:crypto';
 import { basename, extname } from 'node:path';
 import { setPublishTrigger } from '../lib/scheduler';
 import { notifyPublishComplete } from '../lib/notifyService';
-import { probeMedia, validateForPlatforms } from '../lib/mediaProbe';
-import { transcodeForSocial } from '../lib/transcoder';
+import { needsInstagramCompress, probeMedia, validateForPlatforms } from '../lib/mediaProbe';
+import { igMaxVideoMbps, transcodeForSocial } from '../lib/transcoder';
 import {
   listAccountsByPlatform,
   type AccountPublic,
@@ -667,6 +667,8 @@ function startPublishJob(
       (async () => {
         // ===== 預處理階段：自動轉檔（圖文模式跳過）=====
         let uploadPath = args.filePath;
+        // IG 專用檔：太大時另壓一份；其他平台照用 uploadPath
+        let igPath: string | null = null;
         // v0.12.0：自動偵測比例 — 橫式（寬>高）→ YouTube 走一般影片、用原檔不轉 9:16
         let ytIsShort = true;
         if (postType === 'video') {
@@ -698,6 +700,7 @@ function startPublishJob(
                 uploadPath = await transcodeForSocial({
                   inputPath: args.filePath,
                   durationSec: spec.durationSec,
+                  sourceFps: spec.fps,
                   onProgress: (e) => {
                     if (job.cancelRequested) return;
                     job.state.transcoding = {
@@ -713,6 +716,39 @@ function startPublishJob(
                 console.log(`[publish] transcoded → ${uploadPath}`);
                 job.state.transcoding = undefined;
                 emitProgress(job);
+              }
+
+              if (enabledPlatforms.has('instagram') && !job.cancelRequested) {
+                const current = uploadPath === args.filePath ? spec : await probeMedia(uploadPath);
+                if (current.type === 'video' && needsInstagramCompress(current)) {
+                  // 一律從原檔壓，避免重複壓縮；原檔是 9:16 且小於 1080×1920 就不放大
+                  const keepSize = spec.aspectRatio === '9:16' && spec.width < 1080;
+                  igPath = await transcodeForSocial({
+                    inputPath: args.filePath,
+                    durationSec: spec.durationSec,
+                    sourceFps: spec.fps,
+                    maxVideoMbps: igMaxVideoMbps(spec.durationSec),
+                    ...(keepSize
+                      ? {
+                          targetWidth: spec.width - (spec.width % 2),
+                          targetHeight: spec.height - (spec.height % 2)
+                        }
+                      : {}),
+                    onProgress: (e) => {
+                      if (job.cancelRequested) return;
+                      job.state.transcoding = {
+                        inputPath: args.filePath,
+                        percent: e.percent,
+                        currentSec: e.currentSec,
+                        durationSec: e.totalSec
+                      };
+                      emitProgress(job);
+                    }
+                  });
+                  console.log(`[publish] IG compressed → ${igPath}`);
+                  job.state.transcoding = undefined;
+                  emitProgress(job);
+                }
               }
             }
           } catch (e) {
@@ -773,7 +809,7 @@ function startPublishJob(
             // v0.6.0：tri-state mode
             //   video → Reels API；image → 單圖 API；carousel → carousel API
             if (postType === 'video') {
-              run = runInstagram(job, uploadPath, account, content);
+              run = runInstagram(job, igPath ?? uploadPath, account, content);
             } else if (postType === 'carousel') {
               run = runInstagramImage(job, uploadPath, account, content, args.content.imageCarouselPaths);
             } else {

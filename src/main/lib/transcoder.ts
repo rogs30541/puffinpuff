@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { app } from 'electron';
-import { existsSync, mkdirSync, statSync } from 'node:fs';
-import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, renameSync, rmSync, statSync } from 'node:fs';
+import { createHash, randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 import ffmpegPath from 'ffmpeg-static';
 
@@ -42,13 +42,25 @@ export interface TranscodeOptions {
   /** 目標解析度 W×H，預設 1080×1920 */
   targetWidth?: number;
   targetHeight?: number;
-  /** 目標 fps，預設 30 */
-  targetFps?: number;
+  /** 來源 fps：23–60 沿用原幀率，其餘（或未提供）轉 30 */
+  sourceFps?: number;
+  /** 影片碼率上限（Mbps）；有給就用來控制檔案大小 */
+  maxVideoMbps?: number;
   onProgress?: (e: TranscodeProgressEvent) => void;
 }
 
+/** IG 壓縮的目標大小：接近 100MB 但不超過 */
+const IG_TARGET_MB = 90;
+
+/** 依片長算 IG 碼率上限（30s≈16、60s≈12、90s≈8、120s≈6、180s≈4 Mbps），讓成品約 90MB 以內 */
+export function igMaxVideoMbps(durationSec: number): number {
+  const audioMbps = 0.128;
+  const fit = (IG_TARGET_MB * 1024 * 1024 * 8) / 1_000_000 / Math.max(1, durationSec) - audioMbps;
+  return Math.max(1, Math.min(16, Math.floor(fit * 10) / 10));
+}
+
 /**
- * 將影片轉檔成 9:16 H.264 1080×1920 30fps yuv420p（社群平台通用相容格式）
+ * 將影片轉檔成 9:16 H.264 1080×1920 yuv420p（社群平台通用相容格式）
  *
  * 邏輯：
  *  - 若不足 9:16 → letterbox 加黑邊（preserve content）
@@ -63,9 +75,14 @@ export async function transcodeForSocial(
 ): Promise<string> {
   const targetW = opts.targetWidth ?? 1080;
   const targetH = opts.targetHeight ?? 1920;
-  const targetFps = opts.targetFps ?? 30;
+  // Meta 接受 23–60 fps；範圍內不改幀率，避免 60fps 素材被砍半
+  const srcFps = opts.sourceFps ?? 0;
+  const targetFps = srcFps >= 23 && srcFps <= 60 ? Number(srcFps.toFixed(3)) : 30;
+  const cap = opts.maxVideoMbps;
   const hash = fileHash(opts.inputPath);
-  const outPath = join(transcodeDir(), `${hash}_${targetW}x${targetH}.mp4`);
+  const outPath = join(transcodeDir(), `${hash}_${targetW}x${targetH}_${targetFps}fps${cap ? `_${cap}M` : ''}.mp4`);
+  // 先寫暫存檔、成功才改名：中途失敗的半截檔不會被當成快取
+  const tmpPath = `${outPath}.${randomBytes(4).toString('hex')}.part.mp4`;
 
   // 已轉過 → 直接回傳
   if (existsSync(outPath)) {
@@ -96,7 +113,8 @@ export async function transcodeForSocial(
     '-preset',
     'medium',
     '-crf',
-    '23',
+    cap ? '20' : '23',
+    ...(cap ? ['-maxrate', `${cap}M`, '-bufsize', `${cap * 2}M`] : []),
     '-pix_fmt',
     'yuv420p',
     '-c:a',
@@ -105,7 +123,7 @@ export async function transcodeForSocial(
     '128k',
     '-movflags',
     '+faststart',
-    outPath
+    tmpPath
   ];
 
   console.log(`[transcode] ${opts.inputPath} → ${outPath}`);
@@ -133,6 +151,12 @@ export async function transcodeForSocial(
     proc.on('error', reject);
     proc.on('close', (code) => {
       if (code === 0) {
+        try {
+          renameSync(tmpPath, outPath);
+        } catch (e) {
+          reject(e);
+          return;
+        }
         opts.onProgress?.({
           percent: 100,
           currentSec: opts.durationSec,
@@ -140,6 +164,7 @@ export async function transcodeForSocial(
         });
         resolve();
       } else {
+        rmSync(tmpPath, { force: true });
         reject(new Error(`ffmpeg 轉檔失敗（exit ${code}）`));
       }
     });

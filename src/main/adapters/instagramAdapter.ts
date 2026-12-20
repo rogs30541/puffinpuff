@@ -2,6 +2,7 @@ import { statSync } from 'node:fs';
 import axios, { AxiosError } from 'axios';
 import { getAccountById, getDecryptedAccessToken } from '../lib/accountsRepo';
 import { serveFileViaCloudflareTunnel } from '../lib/tunnel';
+import { IG_API_MAX_MB } from '../lib/mediaProbe';
 import { parseMetaError } from '../lib/metaErrorHelpers';
 import { loadCredentialsJson } from '../lib/credentialsStore';
 import type { UploadProgressEvent } from './youtubeAdapter';
@@ -84,6 +85,11 @@ export async function uploadToInstagramReels(
 
   const { api_version: apiVersion } = loadCredentials();
   const totalBytes = statSync(args.filePath).size;
+  if (totalBytes > IG_API_MAX_MB * 1024 * 1024) {
+    throw new Error(
+      `影片 ${(totalBytes / 1024 / 1024).toFixed(0)}MB，超過 IG 上限 ${IG_API_MAX_MB}MB（自動壓縮可能失敗，請先自行壓縮再發）`
+    );
+  }
   const caption = buildCaption(args.caption, args.hashtags);
 
   onProgress?.({ bytesUploaded: 0, totalBytes, percent: 5 });
