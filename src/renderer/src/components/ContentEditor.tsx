@@ -32,13 +32,17 @@ import {
   accountLabel,
   type AccountPublic,
   type PublishContent,
-  type Privacy
+  type Privacy,
+  type VideoSpec
 } from '../../../shared/types';
+import { YouTubeCoverField } from './YouTubeCoverField';
 
 type PlatformKey = 'youtube' | 'facebook' | 'instagram' | 'threads' | 'tiktok';
 
 interface ContentEditorProps {
   value?: PublishContent;
+  /** 目前的影片；有值才顯示 YouTube 封面設定 */
+  video?: VideoSpec;
   onChange: (content: PublishContent) => void;
 }
 
@@ -104,7 +108,7 @@ function CharCounter({ value, max }: { value: string; max: number }) {
   );
 }
 
-export function ContentEditor({ value, onChange }: ContentEditorProps) {
+export function ContentEditor({ value, video, onChange }: ContentEditorProps) {
   const [content, setContent] = useState<PublishContent>(value ?? DEFAULT_PUBLISH_CONTENT);
   const [activeTab, setActiveTab] = useState<string | null>('common');
   const [accounts, setAccounts] = useState<AccountPublic[]>([]);
@@ -197,6 +201,14 @@ export function ContentEditor({ value, onChange }: ContentEditorProps) {
               將發布到：<Text component="span" fw={600}>{accountLabel(selectedAccount)}</Text>
             </Text>
           </Group>
+        )}
+
+        {override.enabled && platform === 'youtube' && video && (
+          <YouTubeCoverField
+            video={video}
+            value={override.coverPath}
+            onChange={(coverPath) => updatePlatform('youtube', { coverPath })}
+          />
         )}
 
         {override.enabled && (

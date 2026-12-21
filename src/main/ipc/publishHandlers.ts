@@ -10,7 +10,7 @@ import {
   type AccountPublic,
   type Platform
 } from '../lib/accountsRepo';
-import { uploadToYouTube } from '../adapters/youtubeAdapter';
+import { setYouTubeCover, uploadToYouTube } from '../adapters/youtubeAdapter';
 import { uploadToFacebookReels, publishPhotoPost } from '../adapters/facebookAdapter';
 import {
   uploadToInstagramReels,
@@ -70,6 +70,8 @@ interface RunningJob {
   cancelRequested: boolean;
   webContents: Electron.WebContents;
   postId: number;
+  /** 影片傳完後在背景設定的封面；不擋其他平台，整個工作結束前會等它 */
+  coverTask?: Promise<void>;
 }
 
 const jobs = new Map<string, RunningJob>();
@@ -140,7 +142,8 @@ async function runYouTube(
   filePath: string,
   account: AccountPublic,
   content: ReturnType<typeof effectiveContent>,
-  isShort: boolean = true
+  isShort: boolean = true,
+  coverPath?: string
 ): Promise<void> {
   updatePlatform(job, 'youtube', { status: 'uploading', percent: 0 });
 
@@ -179,8 +182,22 @@ async function runYouTube(
       status: 'success',
       percent: 100,
       url: result.url,
-      remoteId: result.videoId
+      remoteId: result.videoId,
+      error: coverPath ? '影片已上傳，等 YouTube 處理完再設定封面' : undefined
     });
+    if (coverPath) {
+      job.coverTask = setYouTubeCover(
+        { accountId: account.id, videoId: result.videoId, coverPath },
+        () => job.cancelRequested
+      ).then(
+        () => updatePlatform(job, 'youtube', { status: 'success', error: undefined }),
+        (e: Error) =>
+          updatePlatform(job, 'youtube', {
+            status: 'success',
+            error: `影片已上傳，但封面沒設成功：${e.message}。可到 YouTube Studio 補設`
+          })
+      );
+    }
   } catch (e) {
     updatePlatform(job, 'youtube', {
       status: 'failed',
@@ -798,7 +815,7 @@ function startPublishJob(
               : content;
             // v0.12.0：橫式一般影片用原檔（不吃 9:16 轉檔結果）；直式 Shorts 照舊
             const ytPath = ytIsShort ? uploadPath : args.filePath;
-            run = runYouTube(job, ytPath, account, ytContent, ytIsShort);
+            run = runYouTube(job, ytPath, account, ytContent, ytIsShort, ytOverride.coverPath);
           } else if (platform === 'facebook') {
             // v0.6.0：tri-state mode
             //   video → Reels API；image / carousel → photo API（FB photo API 自動處理單/多圖）
@@ -838,6 +855,8 @@ function startPublishJob(
             await new Promise<void>((resolve) => setTimeout(resolve, INTER_PLATFORM_DELAY_MS));
           }
         }
+
+        await job.coverTask;
 
         // 判斷整體狀態
         const allSuccess = job.state.platforms.every(

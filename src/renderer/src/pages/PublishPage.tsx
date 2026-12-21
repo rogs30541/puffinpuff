@@ -157,6 +157,8 @@ export function PublishPage({ draftIdToLoad, onDraftLoaded }: PublishPageProps =
   const [media, setMedia] = useState<ProbedMedia | null>(null);
   const [probing, setProbing] = useState(false);
   const [content, setContent] = useState<PublishContent>(DEFAULT_PUBLISH_CONTENT);
+  // ContentEditor 只在掛載時讀 value；外部改內容（換影片、套範本）時 +1 讓它重新載入
+  const [editorRev, setEditorRev] = useState(0);
   const [activeJob, setActiveJob] = useState<PublishJobState | null>(null);
   const [publishing, setPublishing] = useState(false);
   const [publishMode, setPublishMode] = useState<'immediate' | 'scheduled'>('immediate');
@@ -237,7 +239,15 @@ export function PublishPage({ draftIdToLoad, onDraftLoaded }: PublishPageProps =
       const result = await window.puffin.media.probe(filePath);
       setMedia(result);
       // 若標題仍含 {檔名} placeholder，立刻替換為實際檔名
-      setContent((c) => {
+      // 上一支影片的封面不能沿用
+      setContent((prev) => {
+        const c: PublishContent = {
+          ...prev,
+          perPlatform: {
+            ...prev.perPlatform,
+            youtube: { ...prev.perPlatform.youtube, coverPath: undefined }
+          }
+        };
         if (!c.common.title.includes('{檔名}')) return c;
         return {
           ...c,
@@ -247,6 +257,7 @@ export function PublishPage({ draftIdToLoad, onDraftLoaded }: PublishPageProps =
           }
         };
       });
+      setEditorRev((n) => n + 1);
     } catch (e) {
       notifications.show({
         title: '媒體讀取失敗',
@@ -583,6 +594,7 @@ export function PublishPage({ draftIdToLoad, onDraftLoaded }: PublishPageProps =
                   privacy: (t.privacy as PublishContent['common']['privacy']) ?? content.common.privacy
                 }
               });
+              setEditorRev((n) => n + 1);
             }}
             getCurrentSnapshot={() => ({
               titleTemplate: content.common.title || null,
@@ -595,7 +607,12 @@ export function PublishPage({ draftIdToLoad, onDraftLoaded }: PublishPageProps =
       )}
 
       {!activeJob && media && (
-        <ContentEditor value={content} onChange={setContent} />
+        <ContentEditor
+          key={editorRev}
+          value={content}
+          video={media.spec.type === 'video' ? media.spec : undefined}
+          onChange={setContent}
+        />
       )}
 
       {!activeJob && media && (

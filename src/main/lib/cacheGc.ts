@@ -127,6 +127,8 @@ export function runCacheGc(opts: RunCacheGcOptions = {}): GcRunResult {
   );
   const transcoded = gcDir(join(userData, 'transcoded'), transcodedKeepDays);
   const thumbnails = gcDir(join(userData, 'thumbs'), thumbnailsKeepDays);
+  // 封面可能屬於很久以後的排程，保留一年
+  gcDir(join(userData, 'covers'), 365);
   console.log(
     `[cacheGc] done: transcoded ${transcoded.deleted}/${transcoded.scanned} (${(transcoded.freedBytes / 1024 / 1024).toFixed(1)} MB); ` +
       `thumbs ${thumbnails.deleted}/${thumbnails.scanned} (${(thumbnails.freedBytes / 1024).toFixed(1)} KB)`

@@ -115,7 +115,10 @@ const api: PuffinAPI = {
         return '';
       }
     },
-    openFileDialog: () => ipcRenderer.invoke('media:openFileDialog') as Promise<string | null>
+    openFileDialog: () => ipcRenderer.invoke('media:openFileDialog') as Promise<string | null>,
+    pickCover: () => ipcRenderer.invoke('media:pickCover') as Promise<string | null>,
+    captureCover: (videoPath: string, atSec: number) =>
+      ipcRenderer.invoke('media:captureCover', videoPath, atSec) as Promise<string>
   },
 
   shortcuts: {

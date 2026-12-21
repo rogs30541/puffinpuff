@@ -25,6 +25,24 @@ function pathHash(filePath: string): string {
   return createHash('sha1').update(filePath).digest('hex').slice(0, 16);
 }
 
+export async function runFfmpeg(args: string[]): Promise<void> {
+  const binary = getFFmpegBinary();
+  await new Promise<void>((resolve, reject) => {
+    const proc = spawn(binary, args);
+    const stderrChunks: Buffer[] = [];
+    proc.stderr.on('data', (chunk: Buffer) => stderrChunks.push(chunk));
+    proc.on('error', reject);
+    proc.on('close', (code) => {
+      if (code === 0) {
+        resolve();
+      } else {
+        const err = Buffer.concat(stderrChunks).toString('utf-8');
+        reject(new Error(`ffmpeg 擷取圖片失敗（exit ${code}）：${err.slice(-500)}`));
+      }
+    });
+  });
+}
+
 /**
  * 從影片擷取縮圖，存到 userData/thumbs/{hash}.jpg
  * 已存在則直接回傳路徑，不重新生成
@@ -37,34 +55,7 @@ export async function generateThumbnail(videoPath: string, atSec = 1): Promise<s
     return outPath;
   }
 
-  const binary = getFFmpegBinary();
-
-  await new Promise<void>((resolve, reject) => {
-    const proc = spawn(binary, [
-      '-ss',
-      String(atSec),
-      '-i',
-      videoPath,
-      '-vframes',
-      '1',
-      '-q:v',
-      '3',
-      '-y',
-      outPath
-    ]);
-
-    const stderrChunks: Buffer[] = [];
-    proc.stderr.on('data', (chunk: Buffer) => stderrChunks.push(chunk));
-    proc.on('error', reject);
-    proc.on('close', (code) => {
-      if (code === 0) {
-        resolve();
-      } else {
-        const err = Buffer.concat(stderrChunks).toString('utf-8');
-        reject(new Error(`ffmpeg 縮圖失敗（exit ${code}）：${err.slice(0, 500)}`));
-      }
-    });
-  });
+  await runFfmpeg(['-ss', String(atSec), '-i', videoPath, '-vframes', '1', '-q:v', '3', '-y', outPath]);
 
   return outPath;
 }

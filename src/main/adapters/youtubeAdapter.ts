@@ -1,4 +1,4 @@
-import { statSync, createReadStream } from 'node:fs';
+import { statSync, createReadStream, existsSync } from 'node:fs';
 import { google } from 'googleapis';
 import { OAuth2Client } from 'google-auth-library';
 import {
@@ -8,6 +8,7 @@ import {
   upsertAccount
 } from '../lib/accountsRepo';
 import { loadCredentialsJson } from '../lib/credentialsStore';
+import { withRetry } from '../lib/retry';
 
 interface GoogleCredentials {
   installed: {
@@ -170,4 +171,62 @@ export async function uploadToYouTube(
       : `https://www.youtube.com/watch?v=${data.id}`,
     privacyStatus: data.status?.privacyStatus ?? args.privacy
   };
+}
+
+const COVER_POLL_MS = 15_000;
+const COVER_WAIT_MAX_MS = 20 * 60_000;
+
+function coverErrorMessage(e: unknown): string {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const err = e as any;
+  const status = Number(err?.response?.status ?? err?.code);
+  if (status === 403) {
+    return `YouTube 拒絕設定封面（${(e as Error).message}）。頻道還沒驗證的話，請先到 youtube.com/verify 完成驗證`;
+  }
+  if (status === 429) return '今天設定封面的次數已達 YouTube 上限，請 24 小時後再試';
+  return (e as Error).message;
+}
+
+/**
+ * 設定影片封面。官方文件：Shorts 要等 processingStatus = succeeded 才能設，
+ * 一般影片也一起等，避免處理完被自動縮圖蓋掉。
+ */
+export async function setYouTubeCover(
+  args: { accountId: number; videoId: string; coverPath: string },
+  isCancelled: () => boolean = () => false
+): Promise<void> {
+  if (!existsSync(args.coverPath)) throw new Error('找不到封面圖檔');
+  const youtube = google.youtube({ version: 'v3', auth: buildOAuthClient(args.accountId) });
+
+  const deadline = Date.now() + COVER_WAIT_MAX_MS;
+  for (;;) {
+    if (isCancelled()) throw new Error('發布已取消');
+    let status: string | null | undefined;
+    try {
+      const res = await youtube.videos.list({ part: ['processingDetails'], id: [args.videoId] });
+      status = res.data.items?.[0]?.processingDetails?.processingStatus;
+    } catch (e) {
+      // 查詢失敗（多半是網路瞬斷）→ 下一輪再查
+      console.warn('[youtube] processing status check failed:', (e as Error).message);
+    }
+    if (status === 'succeeded') break;
+    if (status === 'failed' || status === 'terminated') throw new Error('YouTube 處理影片失敗');
+    if (Date.now() + COVER_POLL_MS > deadline) throw new Error('等 YouTube 處理影片超過 20 分鐘');
+    await new Promise((resolve) => setTimeout(resolve, COVER_POLL_MS));
+  }
+
+  try {
+    await withRetry(() =>
+      youtube.thumbnails.set({
+        videoId: args.videoId,
+        media: {
+          mimeType: /\.png$/i.test(args.coverPath) ? 'image/png' : 'image/jpeg',
+          body: createReadStream(args.coverPath)
+        }
+      })
+    );
+  } catch (e) {
+    console.error('[youtube] thumbnails.set failed:', e);
+    throw new Error(coverErrorMessage(e));
+  }
 }

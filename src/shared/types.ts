@@ -183,6 +183,8 @@ export interface PlatformOverride {
   description?: string;
   hashtags?: string;
   privacy?: Privacy;
+  /** 僅 YouTube：自訂封面圖路徑（App 資料夾內的副本） */
+  coverPath?: string;
 }
 
 export interface PublishContent {
@@ -798,6 +800,9 @@ export interface PuffinAPI {
     probe(filePath: string): Promise<ProbedMedia>;
     getPathForFile(file: File): string;
     openFileDialog(): Promise<string | null>;
+    /** 選一張封面圖；取消回傳 null */
+    pickCover(): Promise<string | null>;
+    captureCover(videoPath: string, atSec: number): Promise<string>;
   };
   shortcuts: {
     /** 訂閱「導覽到 X 頁」事件，回傳取消訂閱函式 */

@@ -538,7 +538,7 @@ function PostDetail({ post, onClose, onRepublish, onReschedule, onLoadDraft }: P
                     </Text>
                   )}
                   {t.errorMessage && (
-                    <Text size="xs" c="red.7" mt={4}>
+                    <Text size="xs" c={t.status === 'success' ? 'orange.8' : 'red.7'} mt={4}>
                       {t.errorMessage}
                     </Text>
                   )}

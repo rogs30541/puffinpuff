@@ -1,6 +1,7 @@
 import { BrowserWindow, dialog, ipcMain } from 'electron';
 import { probeMedia, validateForPlatforms, type MediaSpec, type PlatformValidation } from '../lib/mediaProbe';
 import { generateThumbnail } from '../lib/thumbnailer';
+import { captureCover, importCover } from '../lib/covers';
 
 export interface ProbedMedia {
   spec: MediaSpec;
@@ -23,6 +24,22 @@ export function registerMediaHandlers(): void {
     if (result.canceled || result.filePaths.length === 0) return null;
     return result.filePaths[0];
   });
+
+  ipcMain.handle('media:pickCover', async (event): Promise<string | null> => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    const result = await dialog.showOpenDialog(win ?? new BrowserWindow(), {
+      title: '選擇 YouTube 封面圖',
+      properties: ['openFile'],
+      filters: [{ name: '圖片', extensions: ['jpg', 'jpeg', 'png', 'webp'] }]
+    });
+    if (result.canceled || result.filePaths.length === 0) return null;
+    return importCover(result.filePaths[0]);
+  });
+
+  ipcMain.handle(
+    'media:captureCover',
+    (_event, videoPath: string, atSec: number): Promise<string> => captureCover(videoPath, atSec)
+  );
 
   ipcMain.handle('media:probe', async (_event, filePath: string): Promise<ProbedMedia> => {
     const spec = await probeMedia(filePath);

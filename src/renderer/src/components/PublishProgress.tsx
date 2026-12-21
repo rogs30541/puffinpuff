@@ -141,6 +141,12 @@ function PlatformRow({ state }: PlatformRowProps) {
         </Anchor>
       )}
 
+      {state.status === 'success' && state.error && (
+        <Text size="xs" c="dimmed" mt={4}>
+          {state.error}
+        </Text>
+      )}
+
       {state.status === 'failed' && state.error && (
         <>
           <Text size="xs" c="red.7" mt={4} style={{ whiteSpace: 'pre-wrap' }}>
