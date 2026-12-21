@@ -11,6 +11,7 @@ import { listScheduledPosts } from '../lib/postsRepo';
 import { createPost } from '../lib/postsRepo';
 import { flushDatabase } from '../lib/database';
 import { registerPostSchedule } from '../lib/scheduler';
+import { importCover } from '../lib/covers';
 import { scanImagePostsFolder } from '../lib/imagePostsScanner';
 import {
   DEFAULT_PUBLISH_CONTENT,
@@ -74,6 +75,22 @@ function buildContentFromRow(
   };
 }
 
+/** 依優先順序；同檔名有多張時取排前面的 */
+const COVER_EXTS = ['.jpg', '.jpeg', '.png', '.webp'];
+
+/** 影片檔名（不含副檔名、不分大小寫）→ 同名圖片路徑 */
+function buildCoverIndex(folderPath: string): (videoName: string) => { coverPath?: string } {
+  const images = new Map<string, string>();
+  for (const entry of readdirSync(folderPath, { withFileTypes: true })) {
+    if (entry.isFile()) images.set(entry.name.toLowerCase(), join(folderPath, entry.name));
+  }
+  return (videoName) => {
+    const stem = basename(videoName, extname(videoName)).toLowerCase();
+    const ext = COVER_EXTS.find((e) => images.has(stem + e));
+    return ext ? { coverPath: images.get(stem + ext) } : {};
+  };
+}
+
 function scanFolderForVideos(inputPath: string): { folderPath: string; files: FolderVideoFile[] } {
   if (!existsSync(inputPath)) {
     throw new Error(`路徑不存在：${inputPath}`);
@@ -94,7 +111,8 @@ function scanFolderForVideos(inputPath: string): { folderPath: string; files: Fo
         path: inputPath,
         name: fileName,
         sizeBytes: stat.size,
-        modifiedAt: stat.mtimeMs
+        modifiedAt: stat.mtimeMs,
+        ...buildCoverIndex(folderPath)(fileName)
       }]
     };
   }
@@ -106,6 +124,7 @@ function scanFolderForVideos(inputPath: string): { folderPath: string; files: Fo
   const folderPath = inputPath;
   const entries = readdirSync(folderPath, { withFileTypes: true });
   const videos: FolderVideoFile[] = [];
+  const coverFor = buildCoverIndex(folderPath);
 
   for (const entry of entries) {
     if (!entry.isFile()) continue;
@@ -118,7 +137,8 @@ function scanFolderForVideos(inputPath: string): { folderPath: string; files: Fo
       path: fullPath,
       name: entry.name,
       sizeBytes: fileStat.size,
-      modifiedAt: fileStat.mtimeMs
+      modifiedAt: fileStat.mtimeMs,
+      ...coverFor(entry.name)
     });
   }
 
@@ -172,6 +192,19 @@ export function registerScheduleHandlers(): void {
   ipcMain.handle(
     'schedule:bulkCreate',
     async (_event, rows: BulkScheduleRow[]): Promise<number[]> => {
+      // 先備好全部封面再建排程：有一張失敗就整批不建，避免只排到一半
+      const covers = new Map<BulkScheduleRow, string>();
+      for (const row of rows) {
+        if (row.errors.length > 0 || !row.coverPath || !row.platforms.includes('youtube')) continue;
+        try {
+          covers.set(row, await importCover(row.coverPath));
+        } catch (e) {
+          throw new Error(
+            `封面「${basename(row.coverPath)}」無法使用，尚未建立任何排程：${(e as Error).message}`
+          );
+        }
+      }
+
       const ids: number[] = [];
       for (const row of rows) {
         if (row.errors.length > 0) continue;
@@ -183,6 +216,7 @@ export function registerScheduleHandlers(): void {
           row.platforms,
           row.targetAccounts
         );
+        content.perPlatform.youtube.coverPath = covers.get(row);
         const id = createScheduledPost({
           filePath: row.videoPath,
           fileName: row.videoPath.split(/[\\/]/).pop() ?? 'video.mp4',

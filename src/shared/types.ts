@@ -449,6 +449,8 @@ export interface ScheduleArgs {
 export interface BulkScheduleRow {
   rowIndex: number;
   videoPath: string;
+  /** YouTube 封面原圖路徑；建立排程時會複製一份 */
+  coverPath?: string;
   title: string;
   description: string;
   hashtags: string;
@@ -473,6 +475,8 @@ export interface FolderVideoFile {
   name: string;
   sizeBytes: number;
   modifiedAt: number;
+  /** 同資料夾、同檔名的圖片，可當 YouTube 封面 */
+  coverPath?: string;
 }
 
 export interface FolderScanResult {

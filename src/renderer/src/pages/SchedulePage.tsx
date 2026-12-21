@@ -233,6 +233,11 @@ function BulkImportModal({ opened, onClose, onImported }: BulkImportModalProps) 
   // 每筆可個別覆寫的標題
   const [titleOverrides, setTitleOverrides] = useState<Record<string, string>>({});
 
+  // 同檔名圖片自動當 YouTube 封面
+  const [useCovers, setUseCovers] = useState(true);
+  const coverCount = files.filter((f) => f.coverPath).length;
+  const showCovers = platforms.includes('youtube') && coverCount > 0;
+
   const intervalMs = (intervalHours * 60 + intervalMinutes) * 60 * 1000;
 
   /** 計算第 idx 支影片的排程時間（基於 scheduleMode）*/
@@ -297,6 +302,7 @@ function BulkImportModal({ opened, onClose, onImported }: BulkImportModalProps) 
       return {
         rowIndex: idx + 1,
         videoPath: file.path,
+        coverPath: useCovers && platforms.includes('youtube') ? file.coverPath : undefined,
         title,
         description,
         hashtags,
@@ -325,6 +331,7 @@ function BulkImportModal({ opened, onClose, onImported }: BulkImportModalProps) 
     daysGap,
     skipWeekends,
     platforms,
+    useCovers,
     privacy,
     description,
     hashtags,
@@ -732,6 +739,21 @@ function BulkImportModal({ opened, onClose, onImported }: BulkImportModalProps) 
                   </Group>
                 </Radio.Group>
 
+                {platforms.includes('youtube') && (
+                  <Checkbox
+                    label="用同檔名的圖片當 YouTube 封面"
+                    description={
+                      coverCount > 0
+                        ? `${files.length} 支影片中有 ${coverCount} 支找到封面，其餘由 YouTube 自動挑`
+                        : '沒找到同檔名的圖片。例：0105.mp4 旁邊放 0105.jpg'
+                    }
+                    checked={useCovers && coverCount > 0}
+                    disabled={coverCount === 0}
+                    onChange={(e) => setUseCovers(e.currentTarget.checked)}
+                    color="mint"
+                  />
+                )}
+
                 <TextInput
                   label="標題模板"
                   description="用 {檔名} 表示要插入影片檔名（自動去副檔名）。預設套用品牌模板"
@@ -788,6 +810,7 @@ function BulkImportModal({ opened, onClose, onImported }: BulkImportModalProps) 
                   <Table.Tr>
                     <Table.Th>#</Table.Th>
                     <Table.Th>狀態</Table.Th>
+                    {showCovers && <Table.Th>封面</Table.Th>}
                     <Table.Th>檔案</Table.Th>
                     <Table.Th>標題（可改）</Table.Th>
                     <Table.Th>時間</Table.Th>
@@ -815,6 +838,20 @@ function BulkImportModal({ opened, onClose, onImported }: BulkImportModalProps) 
                             </Badge>
                           )}
                         </Table.Td>
+                        {showCovers && (
+                          <Table.Td>
+                            {row.coverPath ? (
+                              <img
+                                src={toMediaUrl(row.coverPath)}
+                                alt={`${file.name} 的封面`}
+                                loading="lazy"
+                                style={{ height: 48, maxWidth: 86, borderRadius: 4, display: 'block' }}
+                              />
+                            ) : (
+                              <Text size="xs" c="dimmed">自動</Text>
+                            )}
+                          </Table.Td>
+                        )}
                         <Table.Td>
                           <Stack gap={0}>
                             <Text size="xs" lineClamp={1} style={{ maxWidth: 200 }}>
