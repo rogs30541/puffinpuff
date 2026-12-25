@@ -37,7 +37,13 @@ import type {
   PublishJobState,
   VideoSpec
 } from '../../../shared/types';
-import { DEFAULT_PUBLISH_CONTENT, normalizePublishContent, substituteTitleFilename } from '../../../shared/types';
+import {
+  DEFAULT_PUBLISH_CONTENT,
+  applyPreset,
+  normalizePublishContent,
+  substituteTitleFilename
+} from '../../../shared/types';
+import { getLastPresetId } from '../lib/accountPresets';
 import { ContentEditor } from '../components/ContentEditor';
 import { PublishProgress } from '../components/PublishProgress';
 import { TemplateApplyBar } from '../components/TemplateApplyBar';
@@ -237,17 +243,24 @@ export function PublishPage({ draftIdToLoad, onDraftLoaded }: PublishPageProps =
     setProbing(true);
     try {
       const result = await window.puffin.media.probe(filePath);
+      // 新影片自動套上次用的帳號組合
+      const lastId = getLastPresetId();
+      const [presets, accounts] = lastId
+        ? await Promise.all([window.puffin.accounts.listPresets(), window.puffin.accounts.list()])
+        : [[], []];
+      const preset = presets.find((p) => p.id === lastId);
       setMedia(result);
       // 若標題仍含 {檔名} placeholder，立刻替換為實際檔名
       // 上一支影片的封面不能沿用
       setContent((prev) => {
-        const c: PublishContent = {
+        let c: PublishContent = {
           ...prev,
           perPlatform: {
             ...prev.perPlatform,
             youtube: { ...prev.perPlatform.youtube, coverPath: undefined }
           }
         };
+        if (preset) c = applyPreset(c, preset, accounts);
         if (!c.common.title.includes('{檔名}')) return c;
         return {
           ...c,

@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import type {
   AccountPublic,
+  AccountPreset,
   BulkScheduleRow,
   ContentTemplate,
   CredentialProvider,
@@ -66,6 +67,9 @@ const api: PuffinAPI = {
 
   accounts: {
     list: () => ipcRenderer.invoke('accounts:list') as Promise<AccountPublic[]>,
+    listPresets: () => ipcRenderer.invoke('accounts:listPresets') as Promise<AccountPreset[]>,
+    savePresets: (presets: AccountPreset[]) =>
+      ipcRenderer.invoke('accounts:savePresets', presets) as Promise<boolean>,
     connectGoogle: () => ipcRenderer.invoke('accounts:connectGoogle') as Promise<AccountPublic>,
     cancelGoogleAuth: () => ipcRenderer.invoke('accounts:cancelGoogleAuth') as Promise<boolean>,
     connectMeta: () => ipcRenderer.invoke('accounts:connectMeta') as Promise<MetaConnectResult>,

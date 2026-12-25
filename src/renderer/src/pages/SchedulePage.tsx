@@ -49,11 +49,13 @@ import {
   BRAND_DEFAULTS,
   substituteTitleFilename,
   accountLabel,
+  resolvePreset,
   type AccountPublic,
   type BulkScheduleRow,
   type FolderVideoFile,
   type PostRecord
 } from '../../../shared/types';
+import { getLastPresetId, rememberPreset, useAccountPresets } from '../lib/accountPresets';
 import { VideoPreviewModal } from '../components/VideoPreviewModal';
 import { ImagePostBulkModal } from '../components/ImagePostBulkModal';
 import { WatchersModal } from '../components/WatchersModal';
@@ -225,6 +227,35 @@ function BulkImportModal({ opened, onClose, onImported }: BulkImportModalProps) 
       console.warn('load accounts failed', e);
     });
   }, [opened]);
+
+  // 帳號組合：選了就自動帶平台與帳號；開啟時套上次用的
+  const [presets] = useAccountPresets();
+  const applyPresetById = (id: string | null) => {
+    const preset = presets.find((p) => p.id === id);
+    if (!preset) return;
+    rememberPreset(preset.id);
+    const r = resolvePreset(preset, accounts);
+    setPlatforms((['youtube', 'facebook', 'instagram'] as const).filter((p) => r[p] !== undefined));
+    setTargetYouTube(r.youtube !== undefined ? String(r.youtube) : null);
+    setTargetFacebook(r.facebook !== undefined ? String(r.facebook) : null);
+    setTargetInstagram(r.instagram !== undefined ? String(r.instagram) : null);
+  };
+  useEffect(() => {
+    if (opened && accounts.length > 0) applyPresetById(getLastPresetId());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [opened, accounts, presets]);
+  const currentPreset =
+    presets.find((preset) => {
+      const r = resolvePreset(preset, accounts);
+      const want = (['youtube', 'facebook', 'instagram'] as const).filter((p) => r[p] !== undefined);
+      return (
+        want.length === platforms.length &&
+        want.every((p) => platforms.includes(p)) &&
+        (r.youtube === undefined || String(r.youtube) === targetYouTube) &&
+        (r.facebook === undefined || String(r.facebook) === targetFacebook) &&
+        (r.instagram === undefined || String(r.instagram) === targetInstagram)
+      );
+    }) ?? null;
 
   const ytAccounts = useMemo(() => accounts.filter((a) => a.platform === 'youtube'), [accounts]);
   const fbAccounts = useMemo(() => accounts.filter((a) => a.platform === 'facebook'), [accounts]);
@@ -630,6 +661,24 @@ function BulkImportModal({ opened, onClose, onImported }: BulkImportModalProps) 
                     </Text>
                   </Stack>
                 )}
+
+                <Select
+                  label="帳號組合"
+                  placeholder={presets.length ? '自訂（已手動調整）' : '尚未建立'}
+                  description={
+                    !presets.length
+                      ? '到「帳號」頁建立組合，就不用每個平台手選帳號'
+                      : currentPreset && resolvePreset(currentPreset, accounts).tiktok !== undefined
+                        ? '批量匯入目前不發 TikTok，組合裡的 TikTok 帳號這次不會用到'
+                        : '選一組，下面的平台與帳號自動帶入'
+                  }
+                  data={presets.map((p) => ({ value: p.id, label: p.name }))}
+                  value={currentPreset?.id ?? null}
+                  disabled={presets.length === 0}
+                  allowDeselect={false}
+                  onChange={applyPresetById}
+                  radius="md"
+                />
 
                 <div>
                   <Text size="sm" mb={6}>發布平台</Text>

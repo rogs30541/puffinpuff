@@ -47,6 +47,78 @@ export function normalizePublishContent(raw: any): PublishContent {
   };
 }
 
+export type PresetPlatform = 'youtube' | 'facebook' | 'instagram' | 'threads' | 'tiktok';
+
+/** 帳號組合：一個品牌在各平台要發到哪個帳號（沒列的平台＝不發） */
+export interface AccountPreset {
+  id: string;
+  name: string;
+  accounts: Partial<Record<PresetPlatform, number>>;
+}
+
+/** 介面上可設定的平台（依功能開關） */
+export const PRESET_PLATFORMS: PresetPlatform[] = (
+  ['youtube', 'facebook', 'instagram', 'threads', 'tiktok'] as PresetPlatform[]
+)
+  .filter((p) => FEATURE_FLAGS.THREADS_UI_ENABLED || p !== 'threads')
+  .filter((p) => FEATURE_FLAGS.TIKTOK_UI_ENABLED || p !== 'tiktok');
+
+export const PRESET_PLATFORM_NAMES: Record<PresetPlatform, string> = {
+  youtube: 'YouTube',
+  facebook: 'Facebook',
+  instagram: 'Instagram',
+  threads: 'Threads',
+  tiktok: 'TikTok'
+};
+
+/** 組合裡仍然存在的帳號（被移除的帳號略過） */
+export function resolvePreset(
+  preset: AccountPreset,
+  accounts: Pick<AccountPublic, 'id' | 'platform'>[]
+): Partial<Record<PresetPlatform, number>> {
+  const out: Partial<Record<PresetPlatform, number>> = {};
+  for (const p of PRESET_PLATFORMS) {
+    const id = preset.accounts[p];
+    if (id !== undefined && accounts.some((a) => a.id === id && a.platform === p)) out[p] = id;
+  }
+  return out;
+}
+
+/** 套用組合：有帳號的平台啟用並指定帳號，其餘平台關閉 */
+export function applyPreset(
+  content: PublishContent,
+  preset: AccountPreset,
+  accounts: Pick<AccountPublic, 'id' | 'platform'>[]
+): PublishContent {
+  const resolved = resolvePreset(preset, accounts);
+  const perPlatform = { ...content.perPlatform };
+  for (const p of PRESET_PLATFORMS) {
+    const id = resolved[p];
+    perPlatform[p] = { ...perPlatform[p], enabled: id !== undefined, accountId: id };
+  }
+  return { ...content, perPlatform };
+}
+
+/** 目前內容剛好等於哪個組合（手動改過就回 null） */
+export function matchPreset(
+  content: PublishContent,
+  presets: AccountPreset[],
+  accounts: Pick<AccountPublic, 'id' | 'platform'>[]
+): AccountPreset | null {
+  return (
+    presets.find((preset) => {
+      const resolved = resolvePreset(preset, accounts);
+      return PRESET_PLATFORMS.every((p) => {
+        const o = content.perPlatform[p];
+        const id = resolved[p];
+        if (id === undefined) return !o.enabled;
+        const current = o.accountId ?? accounts.find((a) => a.platform === p)?.id;
+        return o.enabled && current === id;
+      });
+    }) ?? null
+  );
+}
+
 export interface AccountPublic {
   id: number;
   platform: Platform;
@@ -758,6 +830,8 @@ export interface PuffinAPI {
   };
   accounts: {
     list(): Promise<AccountPublic[]>;
+    listPresets(): Promise<AccountPreset[]>;
+    savePresets(presets: AccountPreset[]): Promise<boolean>;
     connectGoogle(): Promise<AccountPublic>;
     cancelGoogleAuth(): Promise<boolean>;
     connectMeta(): Promise<MetaConnectResult>;

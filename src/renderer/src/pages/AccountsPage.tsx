@@ -27,6 +27,7 @@ import {
   IconInfoCircle,
   type Icon
 } from '@tabler/icons-react';
+import { AccountPresetsCard } from '../components/AccountPresetsCard';
 import { FEATURE_FLAGS, accountLabel, type AccountPublic, type Platform } from '../../../shared/types';
 
 interface PlatformDef {
@@ -532,6 +533,8 @@ export function AccountsPage() {
           );
         })}
       </SimpleGrid>
+
+      <AccountPresetsCard accounts={accounts} />
     </Stack>
   );
 }

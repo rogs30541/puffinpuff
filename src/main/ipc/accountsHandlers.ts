@@ -15,6 +15,10 @@ import { cancelThreadsAuth, connectThreadsAccount, type ThreadsConnectResult } f
 import { cancelTikTokAuth, connectTikTokAccount } from '../oauth/tiktokOAuth';
 import { parseMetaError } from '../lib/metaErrorHelpers';
 import { loadCredentialsJson } from '../lib/credentialsStore';
+import { getSetting, setSetting } from '../lib/settingsRepo';
+import type { AccountPreset } from '../../shared/types';
+
+const PRESETS_KEY = 'account_presets';
 
 export interface AccountTestResult {
   ok: boolean;
@@ -25,6 +29,20 @@ export interface AccountTestResult {
 
 export function registerAccountsHandlers(): void {
   ipcMain.handle('accounts:list', (): AccountPublic[] => listAccounts());
+
+  ipcMain.handle('accounts:listPresets', (): AccountPreset[] => {
+    try {
+      const parsed = JSON.parse(getSetting(PRESETS_KEY) ?? '[]');
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
+
+  ipcMain.handle('accounts:savePresets', (_event, presets: AccountPreset[]): boolean => {
+    setSetting(PRESETS_KEY, JSON.stringify(presets));
+    return true;
+  });
 
   ipcMain.handle('accounts:connectGoogle', async (): Promise<AccountPublic> => {
     const result = await connectGoogleAccount();

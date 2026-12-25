@@ -30,12 +30,15 @@ import {
   FEATURE_FLAGS,
   PLATFORM_LIMITS,
   accountLabel,
+  applyPreset,
+  matchPreset,
   type AccountPublic,
   type PublishContent,
   type Privacy,
   type VideoSpec
 } from '../../../shared/types';
 import { YouTubeCoverField } from './YouTubeCoverField';
+import { rememberPreset, useAccountPresets } from '../lib/accountPresets';
 
 type PlatformKey = 'youtube' | 'facebook' | 'instagram' | 'threads' | 'tiktok';
 
@@ -112,6 +115,8 @@ export function ContentEditor({ value, video, onChange }: ContentEditorProps) {
   const [content, setContent] = useState<PublishContent>(value ?? DEFAULT_PUBLISH_CONTENT);
   const [activeTab, setActiveTab] = useState<string | null>('common');
   const [accounts, setAccounts] = useState<AccountPublic[]>([]);
+  const [presets] = useAccountPresets();
+  const currentPreset = matchPreset(content, presets, accounts);
 
   useEffect(() => {
     onChange(content);
@@ -306,6 +311,30 @@ export function ContentEditor({ value, video, onChange }: ContentEditorProps) {
               />
             ))}
         </Group>
+      </Group>
+
+      <Group gap="xs" mb="sm" align="flex-end">
+        <Select
+          label="帳號組合"
+          placeholder={presets.length ? '自訂（已手動調整）' : '尚未建立'}
+          description={
+            presets.length
+              ? '選一組，平台與帳號自動帶入'
+              : '到「帳號」頁建立組合，就不用每個平台手選帳號'
+          }
+          data={presets.map((p) => ({ value: p.id, label: p.name }))}
+          value={currentPreset?.id ?? null}
+          disabled={presets.length === 0}
+          allowDeselect={false}
+          onChange={(id) => {
+            const preset = presets.find((p) => p.id === id);
+            if (!preset) return;
+            rememberPreset(preset.id);
+            setContent((c) => applyPreset(c, preset, accounts));
+          }}
+          w={260}
+          radius="md"
+        />
       </Group>
 
       <Tabs value={activeTab} onChange={setActiveTab} variant="pills" color="mint" radius="lg">
