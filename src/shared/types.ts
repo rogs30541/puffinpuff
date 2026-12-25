@@ -681,6 +681,8 @@ export interface WatcherTemplate {
     facebook?: number;
     instagram?: number;
   };
+  /** 帳號組合 id：有設就以組合為準（每次處理新檔時讀最新內容），platforms／targetAccounts 不再使用 */
+  presetId?: string;
 }
 
 export interface WatchedFolder {

@@ -38,11 +38,15 @@ import {
 } from '@tabler/icons-react';
 import {
   BRAND_DEFAULTS,
+  PRESET_PLATFORMS,
+  PRESET_PLATFORM_NAMES,
   accountLabel,
+  resolvePreset,
   type AccountPublic,
   type WatchedFolder,
   type WatcherTemplate
 } from '../../../shared/types';
+import { getLastPresetId, rememberPreset, useAccountPresets } from '../lib/accountPresets';
 
 interface Props {
   opened: boolean;
@@ -82,6 +86,7 @@ export function WatchersModal({ opened, onClose }: Props) {
   const [accounts, setAccounts] = useState<AccountPublic[]>([]);
   const [editing, setEditing] = useState<EditState | null>(null);
   const [saving, setSaving] = useState(false);
+  const [presets] = useAccountPresets();
 
   const refresh = async () => {
     try {
@@ -117,6 +122,9 @@ export function WatchersModal({ opened, onClose }: Props) {
       ...(firstFB ? { facebook: firstFB.id } : {}),
       ...(firstIG ? { instagram: firstIG.id } : {})
     };
+    // 有帳號組合就預設用上次的（沒有就第一組）
+    const preset = presets.find((p) => p.id === getLastPresetId()) ?? presets[0];
+    if (preset) s.template.presetId = preset.id;
     setEditing(s);
   };
 
@@ -144,7 +152,16 @@ export function WatchersModal({ opened, onClose }: Props) {
       notifications.show({ title: '請選資料夾', message: '', color: 'red' });
       return;
     }
-    if (editing.template.platforms.length === 0) {
+    const preset = presets.find((p) => p.id === editing.template.presetId);
+    if (editing.template.presetId && !preset) {
+      notifications.show({ title: '這個帳號組合已被刪除，請重選', message: '', color: 'red' });
+      return;
+    }
+    if (preset && Object.keys(resolvePreset(preset, accounts)).length === 0) {
+      notifications.show({ title: `「${preset.name}」裡沒有可用的帳號`, message: '請到帳號頁設定', color: 'red' });
+      return;
+    }
+    if (!preset && editing.template.platforms.length === 0) {
       notifications.show({ title: '請至少選一個平台', message: '', color: 'red' });
       return;
     }
@@ -279,7 +296,12 @@ export function WatchersModal({ opened, onClose }: Props) {
                         {w.folderPath}
                       </Text>
                       <Group gap="xs" mt={4}>
-                        {w.template.platforms.map((p) => {
+                        {w.template.presetId && (
+                          <Badge size="xs" variant="light" color="lavender">
+                            {presets.find((p) => p.id === w.template.presetId)?.name ?? '組合已刪除'}
+                          </Badge>
+                        )}
+                        {!w.template.presetId && w.template.platforms.map((p) => {
                           const meta = platformMeta[p];
                           const Icon = meta.icon;
                           return <Icon key={p} size={14} color={meta.color} />;
@@ -380,6 +402,50 @@ export function WatchersModal({ opened, onClose }: Props) {
               })}
             />
 
+            <Select
+              label="帳號組合"
+              description={
+                presets.length
+                  ? '用組合時，之後在帳號頁改組合，這個資料夾也會跟著換帳號'
+                  : '到「帳號」頁建立組合，就不用在這裡逐一選帳號'
+              }
+              data={[
+                { value: '', label: '不用組合（下面自己選）' },
+                ...presets.map((p) => ({ value: p.id, label: p.name }))
+              ]}
+              value={editing.template.presetId ?? ''}
+              error={
+                editing.template.presetId && !presets.some((p) => p.id === editing.template.presetId)
+                  ? '這個組合已被刪除，請重選'
+                  : undefined
+              }
+              allowDeselect={false}
+              onChange={(v) => {
+                if (v) rememberPreset(v);
+                setEditing({ ...editing, template: { ...editing.template, presetId: v || undefined } });
+              }}
+              radius="md"
+            />
+
+            {(() => {
+              const preset = presets.find((p) => p.id === editing.template.presetId);
+              if (!preset) return null;
+              const r = resolvePreset(preset, accounts);
+              return (
+                <Stack gap={2}>
+                  {PRESET_PLATFORMS.map((p) => (
+                    <Text key={p} size="xs" c={r[p] !== undefined ? undefined : 'dimmed'}>
+                      {PRESET_PLATFORM_NAMES[p]}：
+                      {r[p] !== undefined
+                        ? accountLabel(accounts.find((a) => a.id === r[p])!)
+                        : '不發布'}
+                    </Text>
+                  ))}
+                </Stack>
+              );
+            })()}
+
+            {!editing.template.presetId && (<>
             <div>
               <Text size="sm" mb={6} fw={600}>發布平台</Text>
               <Group gap="sm">
@@ -470,6 +536,7 @@ export function WatchersModal({ opened, onClose }: Props) {
                 />
               )}
             </Stack>
+            </>)}
 
             <Alert color="mango" variant="light" icon={<IconAlertTriangle size={16} />}>
               <Text size="xs">

@@ -20,7 +20,9 @@ import { join, extname, basename, sep as pathSep } from 'node:path';
 import { listWatchedFolders, advanceWatchedFolderAfterProcess, getWatchedFolderById } from './watchedFoldersRepo';
 import { createScheduledPost } from './scheduler';
 import { notifySimple } from './notifyService';
-import { substituteTitleFilename, DEFAULT_PUBLISH_CONTENT } from '../../shared/types';
+import { substituteTitleFilename, DEFAULT_PUBLISH_CONTENT, applyPreset } from '../../shared/types';
+import { listPresets } from './presetsRepo';
+import { listAccounts } from './accountsRepo';
 import type { WatchedFolder, PublishContent } from '../../shared/types';
 
 const VIDEO_EXTS = new Set(['.mp4', '.mov', '.webm', '.mkv', '.m4v', '.avi']);
@@ -30,6 +32,20 @@ const watchers = new Map<number, FSWatcher>();
 const pendingFiles = new Map<string, NodeJS.Timeout>(); // path → debounce timer
 
 function buildContent(watcher: WatchedFolder, fileName: string): PublishContent {
+  const content = buildBaseContent(watcher, fileName);
+  const presetId = watcher.template.presetId;
+  if (!presetId) return content;
+  // 用組合當下的內容；組合被刪就停下來，不猜帳號
+  const preset = listPresets().find((p) => p.id === presetId);
+  if (!preset) throw new Error('設定的帳號組合已被刪除，請到監聽設定重選');
+  const applied = applyPreset(content, preset, listAccounts());
+  if (!Object.values(applied.perPlatform).some((o) => o.enabled)) {
+    throw new Error(`帳號組合「${preset.name}」裡的帳號都已移除，請到帳號頁重選`);
+  }
+  return applied;
+}
+
+function buildBaseContent(watcher: WatchedFolder, fileName: string): PublishContent {
   const t = watcher.template;
   const title = substituteTitleFilename(t.titleTemplate, fileName);
   return {
