@@ -1022,6 +1022,8 @@ export interface PuffinAPI {
     cancel(postId: number): Promise<boolean>;
     /** 只撤銷單一平台帳號；回傳 true＝平台全撤完、整筆已取消 */
     cancelPlatform(postId: number, platform: string): Promise<boolean>;
+    /** 改單一平台要發的帳號 */
+    setPlatformAccount(postId: number, platform: string, accountId: number): Promise<boolean>;
     /** 取消所有目前 scheduled post；回傳實際被取消的數量 */
     cancelAll(): Promise<number>;
     /** 列出未來的排程 */

@@ -978,6 +978,15 @@ function EventDetailModal({ post, onClose, onCancel, onChanged }: EventDetailMod
   }, [post?.id]);
   if (!post) return null;
   const platforms = getEnabledPlatforms(post);
+  const changeAccount = async (p: string, name: string, accountId: number) => {
+    try {
+      await window.puffin.schedule.setPlatformAccount(post.id, p, accountId);
+      notifications.show({ title: `已更換 ${name} 帳號`, message: '', color: 'mint' });
+      await onChanged(post.id);
+    } catch (e) {
+      notifications.show({ title: '更換失敗', message: (e as Error).message, color: 'red' });
+    }
+  };
   const cancelOne = async (p: string, name: string) => {
     setBusy(true);
     try {
@@ -1028,18 +1037,30 @@ function EventDetailModal({ post, onClose, onCancel, onChanged }: EventDetailMod
         </Group>
 
         <div>
-          <Text size="xs" c="dimmed" mb={4}>發布到（可個別撤銷）</Text>
+          <Text size="xs" c="dimmed" mb={4}>發布到（可個別換帳號或撤銷）</Text>
           <Stack gap={4}>
             {platforms.map((p) => {
               const meta = PLATFORM_ICON[p];
               const Icon = meta.icon;
-              const acc = accounts.find((a) => a.id === getPlatformAccountId(post, p));
-              const who = acc ? accountLabel(acc) : '';
+              const curId = getPlatformAccountId(post, p);
+              const options = accounts.filter((a) => a.platform === p);
+              const missing = curId !== undefined && !options.some((a) => a.id === curId);
               return (
                 <Group key={p} justify="space-between" wrap="nowrap" gap="xs">
-                  <Group gap={6} wrap="nowrap" style={{ minWidth: 0 }}>
+                  <Group gap={6} wrap="nowrap" style={{ minWidth: 0, flex: 1 }}>
                     <Icon size={16} color={meta.color} />
-                    <Text size="sm" truncate>{meta.name}{who && `：${who}`}</Text>
+                    <Text size="sm" style={{ whiteSpace: 'nowrap' }}>{meta.name}</Text>
+                    <Select
+                      size="xs"
+                      style={{ flex: 1, minWidth: 0 }}
+                      data={options.map((a) => ({ value: String(a.id), label: accountLabel(a) }))}
+                      value={curId !== undefined && !missing ? String(curId) : null}
+                      placeholder={missing ? '帳號已移除，請重選' : '選擇帳號'}
+                      error={missing || undefined}
+                      allowDeselect={false}
+                      disabled={busy}
+                      onChange={(v) => v && Number(v) !== curId && changeAccount(p, meta.name, Number(v))}
+                    />
                   </Group>
                   {confirming === p ? (
                     <Group gap={4} wrap="nowrap">

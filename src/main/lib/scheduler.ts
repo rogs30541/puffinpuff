@@ -10,6 +10,7 @@ import {
   updatePostStatus
 } from './postsRepo';
 import { execute, flushDatabase } from './database';
+import { listAccounts } from './accountsRepo';
 import { notifyScheduleFired, notifySimple } from './notifyService';
 import { normalizePublishContent, type PublishContent, type ScheduleArgs } from '../../shared/types';
 
@@ -236,6 +237,26 @@ export function createScheduledPost(args: ScheduleArgs): number {
 export function cancelScheduledPost(postId: number): void {
   unregisterPostSchedule(postId);
   deletePost(postId);
+  flushDatabase();
+}
+
+/** 改排程裡單一平台要發的帳號 */
+export function setScheduledPlatformAccount(postId: number, platform: string, accountId: number): void {
+  const post = getPost(postId);
+  if (!post) throw new Error('找不到這筆排程，可能已發布或已取消');
+  if (post.status !== 'scheduled') throw new Error('這筆排程已開始發布，無法修改');
+  if (!post.contentJson) throw new Error('排程內容遺失');
+  const content = JSON.parse(post.contentJson);
+  const pp = content.perPlatform ?? {};
+  if (!pp[platform]?.enabled) throw new Error('這個平台不在排程裡');
+  const acc = listAccounts().find((a) => a.id === accountId);
+  if (!acc || acc.platform !== platform) throw new Error('這個帳號不存在或不是這個平台的');
+  pp[platform] = { ...pp[platform], accountId };
+  execute('UPDATE posts SET content_json = ?, updated_at = ? WHERE id = ?', [
+    JSON.stringify(content),
+    Date.now(),
+    postId
+  ]);
   flushDatabase();
 }
 
