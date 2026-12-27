@@ -237,6 +237,10 @@ const api: PuffinAPI = {
       ipcRenderer.invoke('schedule:cancelPlatform', postId, platform) as Promise<boolean>,
     setPlatformAccount: (postId: number, platform: string, accountId: number) =>
       ipcRenderer.invoke('schedule:setPlatformAccount', postId, platform, accountId) as Promise<boolean>,
+    retime: (postId: number, at: number) =>
+      ipcRenderer.invoke('schedule:retime', postId, at) as Promise<boolean>,
+    respace: (ids: number[], startAt: number, intervalHours: number) =>
+      ipcRenderer.invoke('schedule:respace', ids, startAt, intervalHours) as Promise<number>,
     cancelAll: () =>
       ipcRenderer.invoke('schedule:cancelAll') as Promise<number>,
     list: () => ipcRenderer.invoke('schedule:list') as Promise<PostRecord[]>,

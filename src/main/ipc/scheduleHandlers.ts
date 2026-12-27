@@ -6,6 +6,8 @@ import {
   cancelScheduledPost,
   cancelScheduledPlatform,
   setScheduledPlatformAccount,
+  retimeScheduledPost,
+  respaceScheduledPosts,
   createScheduledPost,
   reschedulePost
 } from '../lib/scheduler';
@@ -167,6 +169,15 @@ export function registerScheduleHandlers(): void {
     setScheduledPlatformAccount(postId, platform, accountId);
     return true;
   });
+
+  ipcMain.handle('schedule:retime', async (_event, postId: number, at: number): Promise<boolean> => {
+    retimeScheduledPost(postId, at);
+    return true;
+  });
+
+  ipcMain.handle('schedule:respace', async (_event, ids: number[], startAt: number, intervalHours: number): Promise<number> =>
+    respaceScheduledPosts(ids, startAt, intervalHours)
+  );
 
   ipcMain.handle('schedule:cancelAll', async (): Promise<number> => {
     return cancelAllScheduledPosts();

@@ -972,12 +972,27 @@ function EventDetailModal({ post, onClose, onCancel, onChanged }: EventDetailMod
   const [accounts, setAccounts] = useState<AccountPublic[]>([]);
   const [confirming, setConfirming] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [newTime, setNewTime] = useState<Date | null>(null);
   useEffect(() => {
     if (post) window.puffin.accounts.list().then(setAccounts).catch(() => {});
     setConfirming(null);
-  }, [post?.id]);
+    setNewTime(post?.scheduledAt ? new Date(post.scheduledAt) : null);
+  }, [post?.id, post?.scheduledAt]);
   if (!post) return null;
   const platforms = getEnabledPlatforms(post);
+  const retime = async () => {
+    if (!post || !newTime) return;
+    setBusy(true);
+    try {
+      await window.puffin.schedule.retime(post.id, newTime.getTime());
+      notifications.show({ title: '已改發布時間', message: formatDateTime(newTime.getTime()), color: 'mint' });
+      await onChanged(post.id);
+    } catch (e) {
+      notifications.show({ title: '改時間失敗', message: (e as Error).message, color: 'red' });
+    } finally {
+      setBusy(false);
+    }
+  };
   const changeAccount = async (p: string, name: string, accountId: number) => {
     try {
       await window.puffin.schedule.setPlatformAccount(post.id, p, accountId);
@@ -1037,6 +1052,26 @@ function EventDetailModal({ post, onClose, onCancel, onChanged }: EventDetailMod
         </Group>
 
         <div>
+          <Text size="xs" c="dimmed" mb={4}>發布時間</Text>
+          <Group gap="xs" wrap="nowrap" mb="sm">
+            <DateTimePicker
+              size="xs"
+              style={{ flex: 1 }}
+              value={newTime}
+              onChange={(v) => setNewTime(v ? new Date(v as unknown as string | Date) : null)}
+              minDate={new Date()}
+              valueFormat="YYYY/MM/DD HH:mm"
+            />
+            <Button
+              size="xs"
+              color="mint"
+              loading={busy}
+              disabled={!newTime || newTime.getTime() === post.scheduledAt}
+              onClick={retime}
+            >
+              改時間
+            </Button>
+          </Group>
           <Text size="xs" c="dimmed" mb={4}>發布到（可個別換帳號或撤銷）</Text>
           <Stack gap={4}>
             {platforms.map((p) => {
@@ -1127,6 +1162,99 @@ function EventDetailModal({ post, onClose, onCancel, onChanged }: EventDetailMod
   );
 }
 
+function RespaceModal({ opened, posts, onClose, onDone }: {
+  opened: boolean;
+  posts: PostRecord[];
+  onClose: () => void;
+  onDone: () => Promise<void>;
+}) {
+  const upcoming = useMemo(
+    () => posts.filter((p) => p.status === 'scheduled' && p.scheduledAt).sort((a, b) => a.scheduledAt! - b.scheduledAt!),
+    [posts]
+  );
+  const [selected, setSelected] = useState<number[]>([]);
+  const [startAt, setStartAt] = useState<Date | null>(null);
+  const [interval, setIntervalH] = useState<number>(24);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!opened) return;
+    setSelected(upcoming.map((p) => p.id));
+    setStartAt(upcoming[0] ? new Date(upcoming[0].scheduledAt!) : null);
+  }, [opened]);
+  const order = upcoming.filter((p) => selected.includes(p.id));
+  const newAt = (id: number) => {
+    const i = order.findIndex((p) => p.id === id);
+    return i < 0 || !startAt ? null : startAt.getTime() + i * interval * 3600_000;
+  };
+  const apply = async () => {
+    if (!startAt) return;
+    setBusy(true);
+    try {
+      const n = await window.puffin.schedule.respace(order.map((p) => p.id), startAt.getTime(), interval);
+      notifications.show({ title: `已重排 ${n} 筆`, message: `每 ${interval} 小時 1 篇`, color: 'mint' });
+      await onDone();
+      onClose();
+    } catch (e) {
+      notifications.show({ title: '重排失敗', message: (e as Error).message, color: 'red' });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal opened={opened} onClose={onClose} title="調整發布時間與頻率" radius="xl" size="lg">
+      <Stack gap="md">
+        <Text size="sm" c="dimmed">勾選的排程會照原本的先後順序，從第一篇的時間開始，每隔固定小時發 1 篇。</Text>
+        <Group grow>
+          <DateTimePicker label="第 1 篇時間" value={startAt} minDate={new Date()} valueFormat="YYYY/MM/DD HH:mm"
+            onChange={(v) => setStartAt(v ? new Date(v as unknown as string | Date) : null)} />
+          <NumberInput label="間隔（小時）" description="24＝每天 1 篇" value={interval} min={0.5} max={720} step={1}
+            onChange={(v) => setIntervalH(typeof v === 'number' && v > 0 ? v : 24)} />
+        </Group>
+        <ScrollArea.Autosize mah={360}>
+          <Table striped>
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th w={36}>
+                  <Checkbox
+                    checked={upcoming.length > 0 && selected.length === upcoming.length}
+                    indeterminate={selected.length > 0 && selected.length < upcoming.length}
+                    onChange={(e) => setSelected(e.currentTarget.checked ? upcoming.map((p) => p.id) : [])}
+                  />
+                </Table.Th>
+                <Table.Th>標題</Table.Th>
+                <Table.Th>原時間</Table.Th>
+                <Table.Th>新時間</Table.Th>
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
+              {upcoming.map((p) => {
+                const n = newAt(p.id);
+                return (
+                  <Table.Tr key={p.id}>
+                    <Table.Td>
+                      <Checkbox checked={selected.includes(p.id)}
+                        onChange={(e) => setSelected(e.currentTarget.checked ? [...selected, p.id] : selected.filter((x) => x !== p.id))} />
+                    </Table.Td>
+                    <Table.Td><Text size="xs" lineClamp={1}>{p.title}</Text></Table.Td>
+                    <Table.Td><Text size="xs" c="dimmed">{formatDateTime(p.scheduledAt!)}</Text></Table.Td>
+                    <Table.Td><Text size="xs" c={n ? 'mint.8' : 'dimmed'}>{n ? formatDateTime(n) : '不變'}</Text></Table.Td>
+                  </Table.Tr>
+                );
+              })}
+            </Table.Tbody>
+          </Table>
+        </ScrollArea.Autosize>
+        <Group justify="flex-end">
+          <Button variant="subtle" color="walnut" onClick={onClose}>取消</Button>
+          <Button color="mint" loading={busy} disabled={!startAt || order.length === 0} onClick={apply}>
+            重排 {order.length} 筆
+          </Button>
+        </Group>
+      </Stack>
+    </Modal>
+  );
+}
+
 export function SchedulePage() {
   const [posts, setPosts] = useState<PostRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -1141,6 +1269,7 @@ export function SchedulePage() {
   const [openedPost, setOpenedPost] = useState<PostRecord | null>(null);
   const [cancelAllConfirmOpened, setCancelAllConfirmOpened] = useState(false);
   const [cancelAllBusy, setCancelAllBusy] = useState(false);
+  const [respaceOpened, setRespaceOpened] = useState(false);
 
   const calendarEvents = useMemo<CalendarEvent[]>(() => {
     return posts
@@ -1253,6 +1382,15 @@ export function SchedulePage() {
             onClick={() => setWatchersModalOpened(true)}
           >
             📂 監聽資料夾
+          </Button>
+          <Button
+            color="mint"
+            variant="light"
+            leftSection={<IconCalendarTime size={16} />}
+            onClick={() => setRespaceOpened(true)}
+            disabled={posts.length === 0}
+          >
+            調整時間與頻率
           </Button>
           <Button
             color="red"
@@ -1401,6 +1539,8 @@ export function SchedulePage() {
           </Center>
         </Card>
       )}
+
+      <RespaceModal opened={respaceOpened} posts={posts} onClose={() => setRespaceOpened(false)} onDone={refresh} />
 
       <EventDetailModal
         post={openedPost}

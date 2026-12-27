@@ -240,6 +240,29 @@ export function cancelScheduledPost(postId: number): void {
   flushDatabase();
 }
 
+/** 改尚未發布的排程時間（只動 status=scheduled 的） */
+export function retimeScheduledPost(postId: number, scheduledAt: number): void {
+  const post = getPost(postId);
+  if (!post) throw new Error('找不到這筆排程，可能已發布或已取消');
+  if (post.status !== 'scheduled') throw new Error(`「${post.title}」已開始發布，無法改時間`);
+  if (!(scheduledAt > Date.now())) throw new Error('新時間必須在現在之後');
+  reschedulePost(postId, scheduledAt);
+}
+
+/** 依序重排多筆排程：第 1 筆 startAt，之後每隔 intervalHours 一筆。先全部檢查，有問題一筆都不改 */
+export function respaceScheduledPosts(postIds: number[], startAt: number, intervalHours: number): number {
+  if (postIds.length === 0) throw new Error('請至少選一筆排程');
+  if (!(intervalHours > 0)) throw new Error('間隔必須大於 0');
+  if (!(startAt > Date.now())) throw new Error('第一篇的時間必須在現在之後');
+  for (const id of postIds) {
+    const p = getPost(id);
+    if (!p) throw new Error('有排程已不存在，請重新整理');
+    if (p.status !== 'scheduled') throw new Error(`「${p.title}」已開始發布，無法重排`);
+  }
+  postIds.forEach((id, i) => reschedulePost(id, startAt + i * intervalHours * 3600_000));
+  return postIds.length;
+}
+
 /** 改排程裡單一平台要發的帳號 */
 export function setScheduledPlatformAccount(postId: number, platform: string, accountId: number): void {
   const post = getPost(postId);
