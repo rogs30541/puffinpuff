@@ -952,16 +952,50 @@ function BulkImportModal({ opened, onClose, onImported }: BulkImportModalProps) 
   );
 }
 
+function getPlatformAccountId(post: PostRecord, p: string): number | undefined {
+  try {
+    return JSON.parse(post.contentJson ?? '{}').perPlatform?.[p]?.accountId;
+  } catch {
+    return undefined;
+  }
+}
+
 interface EventDetailModalProps {
   post: PostRecord | null;
   onClose: () => void;
   onCancel: (id: number) => void;
+  onChanged: (id: number) => Promise<void>;
 }
 
-function EventDetailModal({ post, onClose, onCancel }: EventDetailModalProps) {
+function EventDetailModal({ post, onClose, onCancel, onChanged }: EventDetailModalProps) {
   const [previewOpened, setPreviewOpened] = useState(false);
+  const [accounts, setAccounts] = useState<AccountPublic[]>([]);
+  const [confirming, setConfirming] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (post) window.puffin.accounts.list().then(setAccounts).catch(() => {});
+    setConfirming(null);
+  }, [post?.id]);
   if (!post) return null;
   const platforms = getEnabledPlatforms(post);
+  const cancelOne = async (p: string, name: string) => {
+    setBusy(true);
+    try {
+      const all = await window.puffin.schedule.cancelPlatform(post.id, p);
+      notifications.show({
+        title: all ? '已取消整筆排程' : `已撤銷 ${name}`,
+        message: all ? '所有平台都撤銷了' : '其他平台照原時間發布',
+        color: 'mint'
+      });
+      setConfirming(null);
+      if (all) onClose();
+      await onChanged(post.id);
+    } catch (e) {
+      notifications.show({ title: '撤銷失敗', message: (e as Error).message, color: 'red' });
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
     <Modal opened onClose={onClose} title="排程細節" radius="xl" size="md">
       <Stack gap="md">
@@ -990,19 +1024,42 @@ function EventDetailModal({ post, onClose, onCancel }: EventDetailModalProps) {
                 {post.scheduledAt ? timeUntil(post.scheduledAt) : '—'}
               </Badge>
             </Group>
-            <Group gap={6} mt={6}>
-              {platforms.map((p) => {
-                const meta = PLATFORM_ICON[p];
-                const Icon = meta.icon;
-                return (
-                  <Badge key={p} variant="light" color="walnut" leftSection={<Icon size={12} color={meta.color} />}>
-                    {meta.name}
-                  </Badge>
-                );
-              })}
-            </Group>
           </div>
         </Group>
+
+        <div>
+          <Text size="xs" c="dimmed" mb={4}>發布到（可個別撤銷）</Text>
+          <Stack gap={4}>
+            {platforms.map((p) => {
+              const meta = PLATFORM_ICON[p];
+              const Icon = meta.icon;
+              const acc = accounts.find((a) => a.id === getPlatformAccountId(post, p));
+              const who = acc ? accountLabel(acc) : '';
+              return (
+                <Group key={p} justify="space-between" wrap="nowrap" gap="xs">
+                  <Group gap={6} wrap="nowrap" style={{ minWidth: 0 }}>
+                    <Icon size={16} color={meta.color} />
+                    <Text size="sm" truncate>{meta.name}{who && `：${who}`}</Text>
+                  </Group>
+                  {confirming === p ? (
+                    <Group gap={4} wrap="nowrap">
+                      <Button size="compact-xs" variant="subtle" color="walnut" onClick={() => setConfirming(null)} disabled={busy}>
+                        不要
+                      </Button>
+                      <Button size="compact-xs" color="red" loading={busy} onClick={() => cancelOne(p, meta.name)}>
+                        {platforms.length === 1 ? '確定（整筆取消）' : '確定撤銷'}
+                      </Button>
+                    </Group>
+                  ) : (
+                    <Button size="compact-xs" variant="light" color="red" onClick={() => setConfirming(p)}>
+                      撤銷
+                    </Button>
+                  )}
+                </Group>
+              );
+            })}
+          </Stack>
+        </div>
 
         {post.description && (
           <div>
@@ -1328,6 +1385,11 @@ export function SchedulePage() {
         post={openedPost}
         onClose={() => setOpenedPost(null)}
         onCancel={handleCancel}
+        onChanged={async (id) => {
+          const list = await window.puffin.schedule.list();
+          setPosts(list);
+          setOpenedPost((cur) => (cur?.id === id ? list.find((x) => x.id === id) ?? null : cur));
+        }}
       />
 
       <BulkImportModal

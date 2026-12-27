@@ -233,6 +233,8 @@ const api: PuffinAPI = {
       ipcRenderer.invoke('schedule:create', args) as Promise<number>,
     cancel: (postId: number) =>
       ipcRenderer.invoke('schedule:cancel', postId) as Promise<boolean>,
+    cancelPlatform: (postId: number, platform: string) =>
+      ipcRenderer.invoke('schedule:cancelPlatform', postId, platform) as Promise<boolean>,
     cancelAll: () =>
       ipcRenderer.invoke('schedule:cancelAll') as Promise<number>,
     list: () => ipcRenderer.invoke('schedule:list') as Promise<PostRecord[]>,

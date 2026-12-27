@@ -240,6 +240,32 @@ export function cancelScheduledPost(postId: number): void {
 }
 
 /**
+ * 只撤銷排程裡的單一平台帳號；其他平台照原時間發。
+ * 撤到一個都不剩就整筆取消。回傳 true＝整筆已取消。
+ */
+export function cancelScheduledPlatform(postId: number, platform: string): boolean {
+  const post = getPost(postId);
+  if (!post) throw new Error('找不到這筆排程，可能已發布或已取消');
+  if (post.status !== 'scheduled') throw new Error('這筆排程已開始發布，無法撤銷');
+  if (!post.contentJson) throw new Error('排程內容遺失');
+  const content = JSON.parse(post.contentJson);
+  const pp = content.perPlatform ?? {};
+  if (!pp[platform]?.enabled) throw new Error('這個平台本來就不在排程裡');
+  pp[platform] = { ...pp[platform], enabled: false };
+  if (!Object.values(pp).some((o: any) => o?.enabled)) {
+    cancelScheduledPost(postId);
+    return true;
+  }
+  execute('UPDATE posts SET content_json = ?, updated_at = ? WHERE id = ?', [
+    JSON.stringify(content),
+    Date.now(),
+    postId
+  ]);
+  flushDatabase();
+  return false;
+}
+
+/**
  * 取消所有目前在排程中的 post：
  *  1. 取消 node-schedule job
  *  2. 從 DB 刪除 status='scheduled' 的紀錄

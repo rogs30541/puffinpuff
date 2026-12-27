@@ -1020,6 +1020,8 @@ export interface PuffinAPI {
     create(args: ScheduleArgs): Promise<number>;
     /** 取消排程（從 scheduler 移除 + 刪除 post）*/
     cancel(postId: number): Promise<boolean>;
+    /** 只撤銷單一平台帳號；回傳 true＝平台全撤完、整筆已取消 */
+    cancelPlatform(postId: number, platform: string): Promise<boolean>;
     /** 取消所有目前 scheduled post；回傳實際被取消的數量 */
     cancelAll(): Promise<number>;
     /** 列出未來的排程 */

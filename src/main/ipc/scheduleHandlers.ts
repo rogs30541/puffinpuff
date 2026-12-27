@@ -4,6 +4,7 @@ import { basename, dirname, extname, join } from 'node:path';
 import {
   cancelAllScheduledPosts,
   cancelScheduledPost,
+  cancelScheduledPlatform,
   createScheduledPost,
   reschedulePost
 } from '../lib/scheduler';
@@ -156,6 +157,10 @@ export function registerScheduleHandlers(): void {
     cancelScheduledPost(postId);
     return true;
   });
+
+  ipcMain.handle('schedule:cancelPlatform', async (_event, postId: number, platform: string): Promise<boolean> =>
+    cancelScheduledPlatform(postId, platform)
+  );
 
   ipcMain.handle('schedule:cancelAll', async (): Promise<number> => {
     return cancelAllScheduledPosts();
