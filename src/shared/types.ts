@@ -1027,6 +1027,8 @@ export interface PuffinAPI {
     /** 改單筆排程時間（只限尚未發布） */
     retime(postId: number, at: number): Promise<boolean>;
     /** 依序重排：第 1 筆 startAt，之後每 intervalHours 小時一筆 */
+    /** 複製一筆排程到另一個時間，回傳新排程 id */
+    duplicate(postId: number, at: number): Promise<number>;
     respace(ids: number[], startAt: number, intervalHours: number): Promise<number>;
     /** 取消所有目前 scheduled post；回傳實際被取消的數量 */
     cancelAll(): Promise<number>;

@@ -993,6 +993,20 @@ function EventDetailModal({ post, onClose, onCancel, onChanged }: EventDetailMod
       setBusy(false);
     }
   };
+  const duplicate = async () => {
+    if (!post || !newTime) return;
+    setBusy(true);
+    try {
+      await window.puffin.schedule.duplicate(post.id, newTime.getTime());
+      notifications.show({ title: '已複製一筆排程', message: `新排程：${formatDateTime(newTime.getTime())}`, color: 'mint' });
+      setNewTime(post.scheduledAt ? new Date(post.scheduledAt) : null);
+      await onChanged(post.id);
+    } catch (e) {
+      notifications.show({ title: '複製失敗', message: (e as Error).message, color: 'red' });
+    } finally {
+      setBusy(false);
+    }
+  };
   const changeAccount = async (p: string, name: string, accountId: number) => {
     try {
       await window.puffin.schedule.setPlatformAccount(post.id, p, accountId);
@@ -1071,7 +1085,18 @@ function EventDetailModal({ post, onClose, onCancel, onChanged }: EventDetailMod
             >
               改時間
             </Button>
+            <Button
+              size="xs"
+              variant="light"
+              color="mint"
+              loading={busy}
+              disabled={!newTime || newTime.getTime() === post.scheduledAt}
+              onClick={duplicate}
+            >
+              複製到這個時間
+            </Button>
           </Group>
+          <Text size="xs" c="dimmed" mb="sm">選好時間後：「改時間」是搬過去，「複製到這個時間」是原本的留著、再多排一筆一模一樣的。</Text>
           <Text size="xs" c="dimmed" mb={4}>發布到（可個別換帳號或撤銷）</Text>
           <Stack gap={4}>
             {platforms.map((p) => {

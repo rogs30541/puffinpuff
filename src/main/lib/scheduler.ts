@@ -249,6 +249,30 @@ export function retimeScheduledPost(postId: number, scheduledAt: number): void {
   reschedulePost(postId, scheduledAt);
 }
 
+/** 把一筆排程複製一份到另一個時間（內容、平台、帳號都照抄），回傳新排程 id */
+export function duplicateScheduledPost(postId: number, scheduledAt: number): number {
+  const post = getPost(postId);
+  if (!post) throw new Error('找不到這筆排程，可能已發布或已取消');
+  if (!(scheduledAt > Date.now())) throw new Error('複製的時間必須在現在之後');
+  if (!post.contentJson) throw new Error('這筆排程沒有發布內容，無法複製');
+  const newId = createPost({
+    title: post.title,
+    description: post.description,
+    hashtags: post.hashtags,
+    privacy: post.privacy ?? undefined,
+    filePath: post.filePath,
+    fileName: post.fileName,
+    thumbnailPath: post.thumbnailPath,
+    content: JSON.parse(post.contentJson) as PublishContent,
+    status: 'scheduled',
+    scheduledAt,
+    postType: post.postType
+  });
+  flushDatabase();
+  registerPostSchedule(newId, scheduledAt);
+  return newId;
+}
+
 /** 依序重排多筆排程：第 1 筆 startAt，之後每隔 intervalHours 一筆。先全部檢查，有問題一筆都不改 */
 export function respaceScheduledPosts(postIds: number[], startAt: number, intervalHours: number): number {
   if (postIds.length === 0) throw new Error('請至少選一筆排程');

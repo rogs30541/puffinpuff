@@ -7,6 +7,7 @@ import {
   cancelScheduledPlatform,
   setScheduledPlatformAccount,
   retimeScheduledPost,
+  duplicateScheduledPost,
   respaceScheduledPosts,
   createScheduledPost,
   reschedulePost
@@ -174,6 +175,10 @@ export function registerScheduleHandlers(): void {
     retimeScheduledPost(postId, at);
     return true;
   });
+
+  ipcMain.handle('schedule:duplicate', async (_event, postId: number, at: number): Promise<number> =>
+    duplicateScheduledPost(postId, at)
+  );
 
   ipcMain.handle('schedule:respace', async (_event, ids: number[], startAt: number, intervalHours: number): Promise<number> =>
     respaceScheduledPosts(ids, startAt, intervalHours)
