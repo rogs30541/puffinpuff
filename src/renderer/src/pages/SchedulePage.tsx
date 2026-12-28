@@ -1201,8 +1201,11 @@ function RespaceModal({ opened, posts, onClose, onDone }: {
   const [startAt, setStartAt] = useState<Date | null>(null);
   const [interval, setIntervalH] = useState<number>(24);
   const [busy, setBusy] = useState(false);
+  const [mode, setMode] = useState<'move' | 'copy'>('move');
+  const isCopy = mode === 'copy';
   useEffect(() => {
     if (!opened) return;
+    setMode('move');
     setSelected(upcoming.map((p) => p.id));
     setStartAt(upcoming[0] ? new Date(upcoming[0].scheduledAt!) : null);
   }, [opened]);
@@ -1215,12 +1218,17 @@ function RespaceModal({ opened, posts, onClose, onDone }: {
     if (!startAt) return;
     setBusy(true);
     try {
-      const n = await window.puffin.schedule.respace(order.map((p) => p.id), startAt.getTime(), interval);
-      notifications.show({ title: `已重排 ${n} 筆`, message: `每 ${interval} 小時 1 篇`, color: 'mint' });
+      if (isCopy) {
+        const ids = await window.puffin.schedule.duplicateMany(order.map((p) => p.id), startAt.getTime(), interval);
+        notifications.show({ title: `已複製 ${ids.length} 筆`, message: `原本的排程不動，新的每 ${interval} 小時 1 篇`, color: 'mint' });
+      } else {
+        const n = await window.puffin.schedule.respace(order.map((p) => p.id), startAt.getTime(), interval);
+        notifications.show({ title: `已重排 ${n} 筆`, message: `每 ${interval} 小時 1 篇`, color: 'mint' });
+      }
       await onDone();
       onClose();
     } catch (e) {
-      notifications.show({ title: '重排失敗', message: (e as Error).message, color: 'red' });
+      notifications.show({ title: isCopy ? '複製失敗' : '重排失敗', message: (e as Error).message, color: 'red' });
     } finally {
       setBusy(false);
     }
@@ -1228,7 +1236,25 @@ function RespaceModal({ opened, posts, onClose, onDone }: {
   return (
     <Modal opened={opened} onClose={onClose} title="調整發布時間與頻率" radius="xl" size="lg">
       <Stack gap="md">
-        <Text size="sm" c="dimmed">勾選的排程會照原本的先後順序，從第一篇的時間開始，每隔固定小時發 1 篇。</Text>
+        <SegmentedControl
+          value={mode}
+          onChange={(v) => {
+            const m = v as 'move' | 'copy';
+            setMode(m);
+            // 複製預設接在最後一筆之後，避免複本和原排程撞在同一時間；搬移回到第一筆的時間
+            const ref = m === 'copy' ? (order.length ? order : upcoming).at(-1) : upcoming[0];
+            if (ref?.scheduledAt) setStartAt(new Date(ref.scheduledAt + (m === 'copy' ? interval * 3600_000 : 0)));
+          }}
+          data={[
+            { value: 'move', label: '搬移（改原本的時間）' },
+            { value: 'copy', label: '複製（原本的留著，另外多排一份）' }
+          ]}
+        />
+        <Text size="sm" c="dimmed">
+          {isCopy
+            ? '勾選的排程會照原本的先後順序各複製一份，從第一篇的時間開始，每隔固定小時 1 篇；原本的排程不動。'
+            : '勾選的排程會照原本的先後順序，從第一篇的時間開始，每隔固定小時發 1 篇。'}
+        </Text>
         <Group grow>
           <DateTimePicker label="第 1 篇時間" value={startAt} minDate={new Date()} valueFormat="YYYY/MM/DD HH:mm"
             onChange={(v) => setStartAt(v ? new Date(v as unknown as string | Date) : null)} />
@@ -1248,7 +1274,7 @@ function RespaceModal({ opened, posts, onClose, onDone }: {
                 </Table.Th>
                 <Table.Th>標題</Table.Th>
                 <Table.Th>原時間</Table.Th>
-                <Table.Th>新時間</Table.Th>
+                <Table.Th>{isCopy ? '複製到' : '新時間'}</Table.Th>
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>
@@ -1262,7 +1288,7 @@ function RespaceModal({ opened, posts, onClose, onDone }: {
                     </Table.Td>
                     <Table.Td><Text size="xs" lineClamp={1}>{p.title}</Text></Table.Td>
                     <Table.Td><Text size="xs" c="dimmed">{formatDateTime(p.scheduledAt!)}</Text></Table.Td>
-                    <Table.Td><Text size="xs" c={n ? 'mint.8' : 'dimmed'}>{n ? formatDateTime(n) : '不變'}</Text></Table.Td>
+                    <Table.Td><Text size="xs" c={n ? 'mint.8' : 'dimmed'}>{n ? formatDateTime(n) : isCopy ? '不複製' : '不變'}</Text></Table.Td>
                   </Table.Tr>
                 );
               })}
@@ -1272,7 +1298,7 @@ function RespaceModal({ opened, posts, onClose, onDone }: {
         <Group justify="flex-end">
           <Button variant="subtle" color="walnut" onClick={onClose}>取消</Button>
           <Button color="mint" loading={busy} disabled={!startAt || order.length === 0} onClick={apply}>
-            重排 {order.length} 筆
+            {isCopy ? '複製' : '重排'} {order.length} 筆
           </Button>
         </Group>
       </Stack>

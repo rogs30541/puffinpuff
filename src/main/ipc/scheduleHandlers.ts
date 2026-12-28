@@ -8,6 +8,7 @@ import {
   setScheduledPlatformAccount,
   retimeScheduledPost,
   duplicateScheduledPost,
+  duplicateScheduledPosts,
   respaceScheduledPosts,
   createScheduledPost,
   reschedulePost
@@ -178,6 +179,10 @@ export function registerScheduleHandlers(): void {
 
   ipcMain.handle('schedule:duplicate', async (_event, postId: number, at: number): Promise<number> =>
     duplicateScheduledPost(postId, at)
+  );
+
+  ipcMain.handle('schedule:duplicateMany', async (_event, ids: number[], startAt: number, intervalHours: number): Promise<number[]> =>
+    duplicateScheduledPosts(ids, startAt, intervalHours)
   );
 
   ipcMain.handle('schedule:respace', async (_event, ids: number[], startAt: number, intervalHours: number): Promise<number> =>

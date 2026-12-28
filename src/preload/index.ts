@@ -241,6 +241,8 @@ const api: PuffinAPI = {
       ipcRenderer.invoke('schedule:retime', postId, at) as Promise<boolean>,
     duplicate: (postId: number, at: number) =>
       ipcRenderer.invoke('schedule:duplicate', postId, at) as Promise<number>,
+    duplicateMany: (ids: number[], startAt: number, intervalHours: number) =>
+      ipcRenderer.invoke('schedule:duplicateMany', ids, startAt, intervalHours) as Promise<number[]>,
     respace: (ids: number[], startAt: number, intervalHours: number) =>
       ipcRenderer.invoke('schedule:respace', ids, startAt, intervalHours) as Promise<number>,
     cancelAll: () =>

@@ -273,6 +273,19 @@ export function duplicateScheduledPost(postId: number, scheduledAt: number): num
   return newId;
 }
 
+/** 批次複製多筆排程：第 1 份 startAt，之後每隔 intervalHours 一份。先全部檢查，有問題一筆都不複製 */
+export function duplicateScheduledPosts(postIds: number[], startAt: number, intervalHours: number): number[] {
+  if (postIds.length === 0) throw new Error('請至少選一筆排程');
+  if (!(intervalHours > 0)) throw new Error('間隔必須大於 0');
+  if (!(startAt > Date.now())) throw new Error('第一篇的時間必須在現在之後');
+  for (const id of postIds) {
+    const p = getPost(id);
+    if (!p) throw new Error('有排程已不存在，請重新整理');
+    if (!p.contentJson) throw new Error(`「${p.title}」沒有發布內容，無法複製`);
+  }
+  return postIds.map((id, i) => duplicateScheduledPost(id, startAt + i * intervalHours * 3600_000));
+}
+
 /** 依序重排多筆排程：第 1 筆 startAt，之後每隔 intervalHours 一筆。先全部檢查，有問題一筆都不改 */
 export function respaceScheduledPosts(postIds: number[], startAt: number, intervalHours: number): number {
   if (postIds.length === 0) throw new Error('請至少選一筆排程');
