@@ -24,7 +24,7 @@ import {
 import { notifications } from '@mantine/notifications';
 import { IconAlertTriangle, IconLock, IconRefresh, IconSend } from '@tabler/icons-react';
 import {
-  FEATURE_FLAGS,
+  isPlatformOn,
   accountLabel,
   type AccountPublic,
   type CommentAction,
@@ -46,6 +46,8 @@ const PLATFORM_NAME: Record<Platform, string> = {
 };
 const COMMENT_PLATFORMS: Platform[] = ['facebook', 'instagram', 'threads', 'youtube'];
 const MESSAGE_PLATFORMS: Platform[] = ['facebook', 'instagram'];
+/** v0.16.0：私訊只有 FB／IG，Meta 隱藏時整個分頁藏起來 */
+const MESSAGES_ENABLED = MESSAGE_PLATFORMS.some((p) => isPlatformOn(p));
 
 const ACTION_LABEL: Record<CommentAction | 'unhide', string> = {
   hide: '隱藏',
@@ -477,7 +479,7 @@ export function InboxPage() {
   const usable = (accounts ?? []).filter(
     (a) =>
       platforms.includes(a.platform) &&
-      (a.platform !== 'threads' || FEATURE_FLAGS.THREADS_UI_ENABLED)
+      isPlatformOn(a.platform)
   );
   const selected = usable.find((a) => String(a.id) === accountId) ?? usable[0] ?? null;
   const selectedId = selected?.id ?? null;
@@ -582,18 +584,18 @@ export function InboxPage() {
           互動
         </Title>
         <Text c="dimmed" size="sm" mt={4}>
-          查看並回覆最近貼文的留言，以及 Facebook、Instagram 私訊。
+          {MESSAGES_ENABLED ? '查看並回覆最近貼文的留言，以及 Facebook、Instagram 私訊。' : '查看並回覆 YouTube 影片的留言。'}
         </Text>
       </div>
       <Group>
-        <SegmentedControl
+        {MESSAGES_ENABLED && <SegmentedControl
           value={tab}
           onChange={(v) => setTab(v as Tab)}
           data={[
             { value: 'comments', label: '留言' },
             { value: 'messages', label: '私訊' }
           ]}
-        />
+        />}
         <Select
           style={{ flex: 1 }}
           aria-label="帳號"

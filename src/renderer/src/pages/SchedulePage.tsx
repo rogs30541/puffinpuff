@@ -48,6 +48,7 @@ import {
 import {
   BRAND_DEFAULTS,
   substituteTitleFilename,
+  isPlatformOn,
   accountLabel,
   resolvePreset,
   type AccountPublic,
@@ -60,6 +61,10 @@ import { VideoPreviewModal } from '../components/VideoPreviewModal';
 import { ImagePostBulkModal } from '../components/ImagePostBulkModal';
 import { WatchersModal } from '../components/WatchersModal';
 import { TemplateApplyBar } from '../components/TemplateApplyBar';
+
+/** v0.16.0：批量影片可選的平台＝目前開放的；圖文只有 FB／IG，Meta 隱藏時整個藏起來 */
+const BULK_PLATFORMS = (['youtube', 'facebook', 'instagram'] as const).filter((p) => isPlatformOn(p));
+const IMAGE_POSTS_ENABLED = isPlatformOn('facebook') || isPlatformOn('instagram');
 
 const PLATFORM_ICON: Record<
   'youtube' | 'facebook' | 'instagram' | 'threads' | 'tiktok',
@@ -196,11 +201,9 @@ function BulkImportModal({ opened, onClose, onImported }: BulkImportModalProps) 
   };
 
   // 其他全域
-  const [platforms, setPlatforms] = useState<('youtube' | 'facebook' | 'instagram')[]>([
-    'youtube',
-    'facebook',
-    'instagram'
-  ]);
+  const [platforms, setPlatforms] = useState<('youtube' | 'facebook' | 'instagram')[]>(
+    BULK_PLATFORMS
+  );
   const [privacy, setPrivacy] = useState<'public' | 'private'>('public');
   const [description, setDescription] = useState('');
   const [hashtags, setHashtags] = useState(BRAND_DEFAULTS.hashtags);
@@ -235,7 +238,7 @@ function BulkImportModal({ opened, onClose, onImported }: BulkImportModalProps) 
     if (!preset) return;
     rememberPreset(preset.id);
     const r = resolvePreset(preset, accounts);
-    setPlatforms((['youtube', 'facebook', 'instagram'] as const).filter((p) => r[p] !== undefined));
+    setPlatforms(BULK_PLATFORMS.filter((p) => r[p] !== undefined));
     setTargetYouTube(r.youtube !== undefined ? String(r.youtube) : null);
     setTargetFacebook(r.facebook !== undefined ? String(r.facebook) : null);
     setTargetInstagram(r.instagram !== undefined ? String(r.instagram) : null);
@@ -247,7 +250,7 @@ function BulkImportModal({ opened, onClose, onImported }: BulkImportModalProps) 
   const currentPreset =
     presets.find((preset) => {
       const r = resolvePreset(preset, accounts);
-      const want = (['youtube', 'facebook', 'instagram'] as const).filter((p) => r[p] !== undefined);
+      const want = BULK_PLATFORMS.filter((p) => r[p] !== undefined);
       return (
         want.length === platforms.length &&
         want.every((p) => platforms.includes(p)) &&
@@ -683,7 +686,7 @@ function BulkImportModal({ opened, onClose, onImported }: BulkImportModalProps) 
                 <div>
                   <Text size="sm" mb={6}>發布平台</Text>
                   <Group gap="sm">
-                    {(['youtube', 'facebook', 'instagram'] as const).map((p) => {
+                    {BULK_PLATFORMS.map((p) => {
                       const meta = PLATFORM_ICON[p];
                       const Icon = meta.icon;
                       const enabled = platforms.includes(p);
@@ -1419,13 +1422,15 @@ export function SchedulePage() {
           >
             批量影片
           </Button>
-          <Button
-            color="sakura"
-            leftSection={<IconFolder size={16} />}
-            onClick={() => setImageImportModalOpened(true)}
-          >
-            批量圖文
-          </Button>
+          {IMAGE_POSTS_ENABLED && (
+            <Button
+              color="sakura"
+              leftSection={<IconFolder size={16} />}
+              onClick={() => setImageImportModalOpened(true)}
+            >
+              批量圖文
+            </Button>
+          )}
           <Button
             color="sky"
             variant="light"

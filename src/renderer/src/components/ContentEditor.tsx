@@ -27,7 +27,9 @@ import {
 } from '@tabler/icons-react';
 import {
   DEFAULT_PUBLISH_CONTENT,
-  FEATURE_FLAGS,
+  isPlatformOn,
+  isPlatformShown,
+  platformState,
   PLATFORM_LIMITS,
   accountLabel,
   applyPreset,
@@ -75,6 +77,15 @@ interface PlatformChipProps {
 
 function PlatformChip({ platform, enabled, onToggle }: PlatformChipProps) {
   const meta = PLATFORM_META[platform];
+  if (platformState(platform) === 'soon') {
+    return (
+      <Tooltip label={`${meta.name} 即將開放，目前還不能發`} withArrow>
+        <span style={{ padding: '6px 14px', borderRadius: 999, backgroundColor: '#F3F1EF', color: '#B5ABA0', fontSize: 13, fontWeight: 600, border: '1px dashed #E5DCD3', cursor: 'not-allowed' }}>
+          {meta.name}・即將開放
+        </span>
+      </Tooltip>
+    );
+  }
   return (
     <Tooltip
       label={enabled ? `已啟用 ${meta.name}（點此停用）` : `${meta.name} 不會發布（點此啟用）`}
@@ -300,8 +311,7 @@ export function ContentEditor({ value, video, onChange }: ContentEditorProps) {
         </div>
         <Group gap={8}>
           {(Object.keys(content.perPlatform) as PlatformKey[])
-            .filter((p) => FEATURE_FLAGS.THREADS_UI_ENABLED || p !== 'threads')
-            .filter((p) => FEATURE_FLAGS.TIKTOK_UI_ENABLED || p !== 'tiktok')
+            .filter((p) => isPlatformShown(p))
             .map((p) => (
               <PlatformChip
                 key={p}
@@ -345,18 +355,22 @@ export function ContentEditor({ value, video, onChange }: ContentEditorProps) {
           <Tabs.Tab value="youtube" leftSection={<IconBrandYoutube size={16} color="#FF0000" />}>
             YouTube
           </Tabs.Tab>
-          <Tabs.Tab value="facebook" leftSection={<IconBrandFacebook size={16} color="#1877F2" />}>
-            Facebook
-          </Tabs.Tab>
-          <Tabs.Tab value="instagram" leftSection={<IconBrandInstagram size={16} color="#E4405F" />}>
-            Instagram
-          </Tabs.Tab>
-          {FEATURE_FLAGS.THREADS_UI_ENABLED && (
+          {isPlatformOn('facebook') && (
+            <Tabs.Tab value="facebook" leftSection={<IconBrandFacebook size={16} color="#1877F2" />}>
+              Facebook
+            </Tabs.Tab>
+          )}
+          {isPlatformOn('instagram') && (
+            <Tabs.Tab value="instagram" leftSection={<IconBrandInstagram size={16} color="#E4405F" />}>
+              Instagram
+            </Tabs.Tab>
+          )}
+          {isPlatformOn('threads') && (
             <Tabs.Tab value="threads" leftSection={<IconBrandThreads size={16} color="#000000" />}>
               Threads
             </Tabs.Tab>
           )}
-          {FEATURE_FLAGS.TIKTOK_UI_ENABLED && (
+          {isPlatformOn('tiktok') && (
             <Tabs.Tab value="tiktok" leftSection={<IconBrandTiktok size={16} color="#010101" />}>
               TikTok
             </Tabs.Tab>
@@ -404,7 +418,7 @@ export function ContentEditor({ value, video, onChange }: ContentEditorProps) {
               label="預設隱私"
               value={content.common.privacy}
               onChange={(v) => updateCommon('privacy', v as Privacy)}
-              description="僅 YouTube 支援；FB/IG 一律公開"
+              description={isPlatformOn('facebook') ? '僅 YouTube 支援；FB/IG 一律公開' : '套用到 YouTube'}
             >
               <Group mt={4}>
                 <Radio value="public" label="公開" color="mint" />
@@ -415,12 +429,12 @@ export function ContentEditor({ value, video, onChange }: ContentEditorProps) {
         </Tabs.Panel>
 
         <Tabs.Panel value="youtube">{renderPlatformPanel('youtube')}</Tabs.Panel>
-        <Tabs.Panel value="facebook">{renderPlatformPanel('facebook')}</Tabs.Panel>
-        <Tabs.Panel value="instagram">{renderPlatformPanel('instagram')}</Tabs.Panel>
-        {FEATURE_FLAGS.THREADS_UI_ENABLED && (
+        {isPlatformOn('facebook') && <Tabs.Panel value="facebook">{renderPlatformPanel('facebook')}</Tabs.Panel>}
+        {isPlatformOn('instagram') && <Tabs.Panel value="instagram">{renderPlatformPanel('instagram')}</Tabs.Panel>}
+        {isPlatformOn('threads') && (
           <Tabs.Panel value="threads">{renderPlatformPanel('threads')}</Tabs.Panel>
         )}
-        {FEATURE_FLAGS.TIKTOK_UI_ENABLED && (
+        {isPlatformOn('tiktok') && (
           <Tabs.Panel value="tiktok">{renderPlatformPanel('tiktok')}</Tabs.Panel>
         )}
       </Tabs>

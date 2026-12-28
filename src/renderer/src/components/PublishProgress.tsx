@@ -253,7 +253,7 @@ export function PublishProgress({ job, onCancel, onReset }: PublishProgressProps
             <div>
               <Text fw={600} size="sm">影片預處理中（自動轉檔）</Text>
               <Text size="xs" c="dimmed">
-                規格不相容，轉成 H.264 1080×1920 30fps 以確保三平台都能上傳
+                規格不相容，轉成 H.264 1080×1920 30fps 以確保各平台都能上傳
               </Text>
             </div>
           </Group>

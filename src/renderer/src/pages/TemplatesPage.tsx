@@ -39,10 +39,11 @@ import type {
   CreateTemplateInput,
   TemplateMode
 } from '../../../shared/types';
+import { FEATURE_FLAGS } from '../../../shared/types';
 
 const MODE_LABELS: Record<TemplateMode, string> = {
   'any': '通用（任意模式）',
-  'video-reels': '影片 Reels',
+  'video-reels': FEATURE_FLAGS.META_UI_ENABLED ? '影片 Reels' : '影片',
   'image-post': '單圖貼文',
   'carousel': '多圖 Carousel'
 };
@@ -357,7 +358,7 @@ function TemplateEditorModal({ opened, onClose, existing, onSaved }: TemplateEdi
           required
         />
 
-        <Select
+        {FEATURE_FLAGS.META_UI_ENABLED && <Select
           label="適用模式"
           description="any = 任意模式都能套用；指定模式則只在該 mode 下顯示"
           data={[
@@ -368,7 +369,7 @@ function TemplateEditorModal({ opened, onClose, existing, onSaved }: TemplateEdi
           ]}
           value={mode}
           onChange={(v) => setMode((v as TemplateMode) ?? 'any')}
-        />
+        />}
 
         <TextInput
           label="標題模板"
@@ -380,7 +381,7 @@ function TemplateEditorModal({ opened, onClose, existing, onSaved }: TemplateEdi
 
         <Textarea
           label="描述 / 內文"
-          description="會貼到 YT 描述、FB 貼文內文、IG caption 主體"
+          description={FEATURE_FLAGS.META_UI_ENABLED ? '會貼到 YT 描述、FB 貼文內文、IG caption 主體' : '會貼到 YouTube 影片說明'}
           placeholder="想了解更多勞資知識嗎？歡迎追蹤「企業軍師 林郁汶」..."
           value={description}
           onChange={(e) => setDescription(e.currentTarget.value)}

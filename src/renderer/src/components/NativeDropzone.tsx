@@ -1,6 +1,7 @@
 import { useState, type ReactNode, type DragEvent } from 'react';
 import { Stack, Text, Button, Loader, Box } from '@mantine/core';
 import { IconCloudUpload, IconAlertTriangle } from '@tabler/icons-react';
+import { isPlatformOn } from '../../../shared/types';
 
 interface NativeDropzoneProps {
   onFilePath: (path: string) => void;
@@ -98,7 +99,7 @@ export function NativeDropzone({
               {isDragOver ? '放手吧 🐧' : '拖拉影片到這裡'}
             </Text>
             <Text size="sm" c="dimmed" mt={4}>
-              支援 MP4 / MOV / WebM / MKV / 圖片，最大 5 GB
+              支援 MP4 / MOV / WebM / MKV{isPlatformOn('facebook') ? ' / 圖片' : ''}，最大 5 GB
             </Text>
           </div>
         )}

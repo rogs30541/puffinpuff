@@ -11,8 +11,25 @@ export type Platform = 'youtube' | 'facebook' | 'instagram' | 'threads' | 'tikto
 export const FEATURE_FLAGS = {
   THREADS_UI_ENABLED: false,
   /** v0.10.0：TikTok 影片發布（Content Posting API・FILE_UPLOAD 直傳，不需 tunnel） */
-  TIKTOK_UI_ENABLED: true
+  TIKTOK_UI_ENABLED: true,
+  /** v0.16.0：Meta（粉專／IG／Threads）改由 Meta 自家 AI 代發，先從畫面隱藏；程式保留，改 true 就恢復 */
+  META_UI_ENABLED: false,
+  /** v0.16.0：TikTok 先標「即將開放」不能選；可以發時改 true */
+  TIKTOK_PUBLISH_ENABLED: false
 } as const;
+
+export type PlatformState = 'on' | 'soon' | 'off';
+
+/** 各平台目前在畫面上的狀態：on＝可發、soon＝看得到但不能選、off＝不顯示 */
+export function platformState(p: string): PlatformState {
+  if (p === 'youtube') return 'on';
+  if (p === 'tiktok') return !FEATURE_FLAGS.TIKTOK_UI_ENABLED ? 'off' : FEATURE_FLAGS.TIKTOK_PUBLISH_ENABLED ? 'on' : 'soon';
+  if (p === 'threads') return FEATURE_FLAGS.META_UI_ENABLED && FEATURE_FLAGS.THREADS_UI_ENABLED ? 'on' : 'off';
+  if (p === 'facebook' || p === 'instagram') return FEATURE_FLAGS.META_UI_ENABLED ? 'on' : 'off';
+  return 'off';
+}
+export const isPlatformOn = (p: string): boolean => platformState(p) === 'on';
+export const isPlatformShown = (p: string): boolean => platformState(p) !== 'off';
 
 /**
  * v0.7.3：把舊版（v0.7.0 之前）存的 PublishContent 補齊到當前完整 shape。
@@ -29,6 +46,9 @@ export function normalizePublishContent(raw: any): PublishContent {
   const common = r.common || {};
   const pp = r.perPlatform || {};
   const defaultOverride: PlatformOverride = { enabled: false };
+  // v0.16.0：沒開放的平台一律不發（舊排程、舊草稿裡勾著的也一樣）
+  const gate = (p: string, o: PlatformOverride | undefined): PlatformOverride =>
+    o ? (o.enabled && !isPlatformOn(p) ? { ...o, enabled: false } : o) : defaultOverride;
   return {
     common: {
       title: common.title ?? '',
@@ -37,11 +57,11 @@ export function normalizePublishContent(raw: any): PublishContent {
       privacy: common.privacy ?? 'public'
     },
     perPlatform: {
-      youtube: pp.youtube ?? defaultOverride,
-      facebook: pp.facebook ?? defaultOverride,
-      instagram: pp.instagram ?? defaultOverride,
-      threads: pp.threads ?? defaultOverride,
-      tiktok: pp.tiktok ?? defaultOverride
+      youtube: gate('youtube', pp.youtube),
+      facebook: gate('facebook', pp.facebook),
+      instagram: gate('instagram', pp.instagram),
+      threads: gate('threads', pp.threads),
+      tiktok: gate('tiktok', pp.tiktok)
     },
     ...(r.imageCarouselPaths ? { imageCarouselPaths: r.imageCarouselPaths } : {})
   };
@@ -60,8 +80,8 @@ export interface AccountPreset {
 export const PRESET_PLATFORMS: PresetPlatform[] = (
   ['youtube', 'facebook', 'instagram', 'threads', 'tiktok'] as PresetPlatform[]
 )
-  .filter((p) => FEATURE_FLAGS.THREADS_UI_ENABLED || p !== 'threads')
-  .filter((p) => FEATURE_FLAGS.TIKTOK_UI_ENABLED || p !== 'tiktok');
+  // v0.16.0：只列目前能發的平台（Meta 隱藏、TikTok 即將開放）；組合裡存的其他平台帳號保留不刪
+  .filter((p) => isPlatformOn(p));
 
 export const PRESET_PLATFORM_NAMES: Record<PresetPlatform, string> = {
   youtube: 'YouTube',
@@ -346,8 +366,8 @@ export const DEFAULT_PUBLISH_CONTENT: PublishContent = {
   },
   perPlatform: {
     youtube: { enabled: true },
-    facebook: { enabled: true },
-    instagram: { enabled: true },
+    facebook: { enabled: isPlatformOn('facebook') },
+    instagram: { enabled: isPlatformOn('instagram') },
     threads: { enabled: false }, // v0.7.0：預設關閉，使用者連 Threads 帳號後再開
     tiktok: { enabled: false } // v0.10.0：預設關閉，使用者連 TikTok 帳號後再開
   }

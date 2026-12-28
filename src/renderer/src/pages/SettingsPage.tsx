@@ -29,7 +29,7 @@ import {
   IconFileDownload,
   IconDownload
 } from '@tabler/icons-react';
-import type { GcResult, MetaTokenRefreshResult, MetaUserTokenInfo } from '../../../shared/types';
+import { FEATURE_FLAGS, type GcResult, type MetaTokenRefreshResult, type MetaUserTokenInfo } from '../../../shared/types';
 import { TunnelConfigCard } from '../components/TunnelConfigCard';
 import { CredentialsCard } from '../components/CredentialsCard';
 
@@ -565,7 +565,7 @@ export function SettingsPage() {
       </Card>
 
       {/* === Meta token 自動續期 === */}
-      <Card>
+      {FEATURE_FLAGS.META_UI_ENABLED && <Card>
         <Stack gap="md">
           <Group gap="sm">
             <IconKey size={20} color="#6FBF9D" />
@@ -667,12 +667,12 @@ export function SettingsPage() {
             </Button>
           </Group>
         </Stack>
-      </Card>
+      </Card>}
 
       {/* === v0.5.0：IG 隧道工具（含 Named Tunnel 設定）=== */}
       <CredentialsCard />
 
-      <TunnelConfigCard />
+      {FEATURE_FLAGS.META_UI_ENABLED && <TunnelConfigCard />}
 
       {/* === v0.6.9：DevTools 開關 === */}
       <Card>
@@ -683,7 +683,7 @@ export function SettingsPage() {
           </Group>
           <Divider />
           <Text size="xs" c="dimmed">
-            遇到問題時打開 DevTools 看 Console 詳細錯誤訊息。失敗時的 IG poll-status 錯誤會自動印在 main process console（不在 renderer console，可能要切到「Main」分頁）。
+            遇到問題時打開 DevTools 看 Console 詳細錯誤訊息。發布失敗的詳細錯誤會自動印在 main process console（不在 renderer console，可能要切到「Main」分頁）。
           </Text>
           <Group justify="flex-end">
             <Button
@@ -760,7 +760,7 @@ export function SettingsPage() {
               </Text>
             </Card>
           )}
-          <Text size="xs" c="dimmed">撲通一聲，內容飛上三平台。</Text>
+          <Text size="xs" c="dimmed">{FEATURE_FLAGS.META_UI_ENABLED ? '撲通一聲，內容飛上三平台。' : '撲通一聲，影片飛上 YouTube。'}</Text>
           <Text size="xs" c="dimmed">© 2026 VVLEE</Text>
         </Stack>
       </Card>

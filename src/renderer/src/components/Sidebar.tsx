@@ -1,3 +1,4 @@
+import { isPlatformOn } from '../../../shared/types';
 import { useEffect, useState } from 'react';
 import { Stack, Text, UnstyledButton, Group, Badge, Button, Progress, Tooltip } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
@@ -215,7 +216,7 @@ export function Sidebar({ active, onChange }: SidebarProps) {
       {/* 底部品牌標語 */}
       <Stack gap={2} mt="auto" px="xs" pb="sm">
         <Text size="xs" c="dimmed">
-          發一次，到三家。
+          {isPlatformOn('facebook') ? '發一次，到三家。' : '一鍵上 YouTube。'}
         </Text>
         <Text size="xs" c="dimmed">
           PuffinPuff

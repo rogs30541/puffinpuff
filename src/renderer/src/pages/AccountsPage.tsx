@@ -28,7 +28,7 @@ import {
   type Icon
 } from '@tabler/icons-react';
 import { AccountPresetsCard } from '../components/AccountPresetsCard';
-import { FEATURE_FLAGS, accountLabel, type AccountPublic, type Platform } from '../../../shared/types';
+import { accountLabel, isPlatformOn, isPlatformShown, platformState, type AccountPublic, type Platform } from '../../../shared/types';
 
 interface PlatformDef {
   platform: Platform;
@@ -483,6 +483,7 @@ export function AccountsPage() {
         {loading && <Loader size="sm" color="mint" />}
       </Group>
 
+      {isPlatformOn('facebook') && (
       <Alert
         icon={<IconInfoCircle size={18} />}
         color="sky"
@@ -492,12 +493,16 @@ export function AccountsPage() {
       >
         Facebook 與 Instagram 共用 Meta Business Login —— 點任一卡片的「連線」按鈕，會同時把你管理的所有粉專與連動的 IG Business 帳號接進來。
       </Alert>
+      )}
 
       <SimpleGrid cols={{ base: 1, sm: 2, md: 3 }} spacing="lg">
         {PLATFORMS
-          .filter((def) => FEATURE_FLAGS.THREADS_UI_ENABLED || def.platform !== 'threads')
-          .filter((def) => FEATURE_FLAGS.TIKTOK_UI_ENABLED || def.platform !== 'tiktok')
-          .map((def) => {
+          .filter((def) => isPlatformShown(def.platform))
+          .map((d) => {
+          // TikTok 即將開放：可以先連帳號，但發布頁暫時不能選
+          const def = platformState(d.platform) === 'soon'
+            ? { ...d, name: `${d.name}（即將開放）`, description: `即將開放：可以先連好帳號，開放後就能發。${d.description}` }
+            : d;
           const platformAccounts = accounts.filter((a) => a.platform === def.platform);
           const onConnect =
             def.connectKind === 'google'

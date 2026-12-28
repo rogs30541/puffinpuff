@@ -1,3 +1,4 @@
+import { isPlatformOn } from '../../../shared/types';
 /**
  * v0.9.0：OAuth 憑證（自帶 App）設定卡片
  *
@@ -223,11 +224,11 @@ export function CredentialsCard(): JSX.Element {
         </Group>
         <Divider />
         <Text size="xs" c="dimmed">
-          PuffinPuff 需要你自己的 Google / Meta App 才能連接平台帳號。
+          {isPlatformOn('facebook') ? 'PuffinPuff 需要你自己的 Google / Meta App 才能連接平台帳號。' : 'PuffinPuff 需要你自己的 Google App 才能連接 YouTube 帳號。'}
           安裝檔若已內建憑證（顯示「內建檔案」）可直接使用；開源自建版請在此貼入自己的 App credentials。
           所有憑證用 Windows DPAPI 加密儲存於<Code>本機</Code>，不會上傳到任何伺服器。
         </Text>
-        {statuses.map((s) => (
+        {statuses.filter((s) => (s.provider !== 'meta' && s.provider !== 'threads') || isPlatformOn('facebook')).map((s) => (
           <div key={s.provider}>
             <ProviderSection status={s} onChanged={reload} />
             <Divider variant="dashed" mt="sm" />

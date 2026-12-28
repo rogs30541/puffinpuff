@@ -39,6 +39,7 @@ import {
 import {
   BRAND_DEFAULTS,
   PRESET_PLATFORMS,
+  isPlatformOn,
   PRESET_PLATFORM_NAMES,
   accountLabel,
   resolvePreset,
@@ -76,7 +77,7 @@ function newEditState(): EditState {
       description: '',
       hashtags: BRAND_DEFAULTS.hashtags,
       privacy: 'public',
-      platforms: ['youtube', 'facebook', 'instagram']
+      platforms: (['youtube', 'facebook', 'instagram'] as const).filter((p) => isPlatformOn(p))
     }
   };
 }
@@ -449,7 +450,7 @@ export function WatchersModal({ opened, onClose }: Props) {
             <div>
               <Text size="sm" mb={6} fw={600}>發布平台</Text>
               <Group gap="sm">
-                {(['youtube', 'facebook', 'instagram'] as const).map((p) => {
+                {(['youtube', 'facebook', 'instagram'] as const).filter((p) => isPlatformOn(p)).map((p) => {
                   const meta = platformMeta[p];
                   const Icon = meta.icon;
                   return (

@@ -1,3 +1,4 @@
+import { isPlatformOn } from '../../../shared/types';
 /**
  * v0.6.5：「套用範本 / 存為新範本」工具列
  *
@@ -172,7 +173,7 @@ export function TemplateApplyBar({ mode, onApply, getCurrentSnapshot }: Template
             autoFocus
           />
           <Text size="xs" c="dimmed">
-            套用對象 mode：<strong>{mode === 'any' ? '通用' : mode === 'video-reels' ? '影片 Reels' : mode === 'image-post' ? '單圖貼文' : '多圖 Carousel'}</strong>
+            套用對象 mode：<strong>{mode === 'any' ? '通用' : mode === 'video-reels' ? (isPlatformOn('facebook') ? '影片 Reels' : '影片') : mode === 'image-post' ? '單圖貼文' : '多圖 Carousel'}</strong>
           </Text>
           <Group justify="flex-end">
             <Button variant="default" onClick={() => setShowSaveModal(false)} disabled={saving}>

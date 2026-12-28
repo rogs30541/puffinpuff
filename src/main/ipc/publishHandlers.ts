@@ -555,6 +555,10 @@ function startPublishJob(
 ): string {
   // v0.7.3：所有外部呼叫進來都先 normalize（防舊資料 / 防 caller 漏帶 threads 欄）
   args = { ...args, content: normalizePublishContent(args.content) };
+  // v0.16.0：normalize 已把沒開放的平台關掉；一個都不剩就直接說清楚，不要假裝發完
+  if (!Object.values(args.content.perPlatform).some((o) => o.enabled)) {
+    throw new Error('這篇沒有可發的平台：Facebook、Instagram、Threads 已停用，TikTok 尚未開放，請勾選 YouTube');
+  }
   const jobId = newJobId();
 
   // v0.6.0：入口處自動偵測 mode（避免 caller 傳錯 postType 把圖檔送進 Reels API）

@@ -40,9 +40,13 @@ import type {
 import {
   DEFAULT_PUBLISH_CONTENT,
   applyPreset,
+  isPlatformOn,
   normalizePublishContent,
   substituteTitleFilename
 } from '../../../shared/types';
+
+/** v0.16.0：單圖／多圖只給 FB／IG 用，Meta 隱藏時一起隱藏 */
+const IMAGE_MODES_ENABLED = isPlatformOn('facebook') || isPlatformOn('instagram');
 import { getLastPresetId } from '../lib/accountPresets';
 import { ContentEditor } from '../components/ContentEditor';
 import { PublishProgress } from '../components/PublishProgress';
@@ -440,16 +444,16 @@ export function PublishPage({ draftIdToLoad, onDraftLoaded }: PublishPageProps =
         <div>
           <Title order={2} c="walnut.8">發布</Title>
           <Text c="dimmed" size="sm" mt={4}>
-            撲通一聲，內容飛上三平台。
+            {IMAGE_MODES_ENABLED ? '撲通一聲，內容飛上三平台。' : '撲通一聲，影片飛上 YouTube。'}
           </Text>
         </div>
-        <Badge variant="light" color={currentMode.color} size="lg" leftSection={<span>{currentMode.emoji}</span>}>
+        {IMAGE_MODES_ENABLED && <Badge variant="light" color={currentMode.color} size="lg" leftSection={<span>{currentMode.emoji}</span>}>
           {currentMode.label}
-        </Badge>
+        </Badge>}
       </Group>
 
       {/* v0.6.3：Mode 選擇器（影片 Reels / 單圖貼文 / 多圖 Carousel）*/}
-      {!activeJob && (
+      {!activeJob && IMAGE_MODES_ENABLED && (
         <Card padding="sm" withBorder>
           <Stack gap="xs">
             <Text size="xs" c="dimmed" fw={600}>選擇發布模式</Text>
@@ -485,7 +489,7 @@ export function PublishPage({ draftIdToLoad, onDraftLoaded }: PublishPageProps =
       {!activeJob && !media && (
         <Stack gap="xs">
           <Text size="sm" c="dimmed" ta="center">
-            {contentMode === 'video-reels' && '拖入 .mp4 / .mov 影片檔（建議 9:16 直立、3-180 秒）'}
+            {contentMode === 'video-reels' && (IMAGE_MODES_ENABLED ? '拖入 .mp4 / .mov 影片檔（建議 9:16 直立、3-180 秒）' : '拖入 .mp4 / .mov 影片檔（直式發成 Shorts、橫式發成一般影片，會自動判斷）')}
             {contentMode === 'image-post' && '拖入 .jpg / .png 單張圖（建議 1080×1080 以上）'}
             {contentMode === 'carousel' && '拖入第一張圖（.jpg/.png），稍後在編輯區補上其他 1-9 張'}
           </Text>
@@ -536,7 +540,7 @@ export function PublishPage({ draftIdToLoad, onDraftLoaded }: PublishPageProps =
                 </Box>
                 {media.spec.codec.toLowerCase() === 'hevc' && (
                   <Text size="xs" c="dimmed" ta="center" maw={280}>
-                    ⓘ HEVC 編碼瀏覽器無法直接播放，預覽顯示縮圖；實際發布不受影響（YouTube/IG/FB 都支援 HEVC 上傳）
+                    ⓘ HEVC 編碼瀏覽器無法直接播放，預覽顯示縮圖；實際發布不受影響（YouTube 支援 HEVC 上傳）
                   </Text>
                 )}
               </Stack>
@@ -550,7 +554,7 @@ export function PublishPage({ draftIdToLoad, onDraftLoaded }: PublishPageProps =
                 <div>
                   <Text size="xs" c="dimmed" mb={6}>平台規格驗證</Text>
                   <Stack gap="sm">
-                    {media.validations.map((v) => (
+                    {media.validations.filter((v) => isPlatformOn(v.platform)).map((v) => (
                       <ValidationCard key={v.platform} v={v} />
                     ))}
                   </Stack>

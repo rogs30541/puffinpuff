@@ -1,3 +1,4 @@
+import { FEATURE_FLAGS } from '../shared/types';
 import {
   app,
   BrowserWindow,
@@ -326,7 +327,8 @@ app.whenReady().then(async () => {
   // 啟動 Meta long-lived user token 自動續期排程（v0.2.5）
   // 每 24h 檢查；< 7 天到期的 user token 自動 fb_exchange_token 換新 60 天 token，
   // 並重抓 /me/accounts 同步所有 FB / IG 帳號的 Page token
-  startMetaTokenRefreshSchedule();
+  // v0.16.0：Meta 平台隱藏時不在背景續期
+  if (FEATURE_FLAGS.META_UI_ENABLED) startMetaTokenRefreshSchedule();
 
   createTray();
   createMainWindow();
