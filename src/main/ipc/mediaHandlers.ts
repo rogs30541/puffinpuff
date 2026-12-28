@@ -1,3 +1,4 @@
+import { findCaptionFor } from '../lib/captionReader';
 import { BrowserWindow, dialog, ipcMain } from 'electron';
 import { probeMedia, validateForPlatforms, type MediaSpec, type PlatformValidation } from '../lib/mediaProbe';
 import { generateThumbnail } from '../lib/thumbnailer';
@@ -56,6 +57,7 @@ export function registerMediaHandlers(): void {
       }
     }
 
-    return { spec, thumbnailPath, validations };
+    const found = spec.type === 'video' ? findCaptionFor(spec.filePath) : null;
+    return { spec, thumbnailPath, validations, ...(found ?? {}) };
   });
 }

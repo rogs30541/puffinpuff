@@ -1,5 +1,9 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import type {
+  AiConfigPublic,
+  AiProvider,
+  WriteCaptionArgs,
+  CaptionFile,
   AccountPublic,
   AccountPreset,
   BulkScheduleRow,
@@ -109,6 +113,19 @@ const api: PuffinAPI = {
       ipcRenderer.invoke('engagement:authorize', platform, metaConfigId)
   },
 
+  mcp: {
+    status: () => ipcRenderer.invoke('mcp:status') as Promise<{ port: number; connectorAvailable: boolean }>,
+    saveConnector: () => ipcRenderer.invoke('mcp:saveConnector') as Promise<string>
+  },
+  ai: {
+    getConfig: () => ipcRenderer.invoke('ai:getConfig') as Promise<AiConfigPublic>,
+    setConfig: (input: { provider: AiProvider; model: string; apiKey?: string }) =>
+      ipcRenderer.invoke('ai:setConfig', input) as Promise<AiConfigPublic>,
+    clearKey: () => ipcRenderer.invoke('ai:clearKey') as Promise<void>,
+    writeCaption: (args: WriteCaptionArgs) => ipcRenderer.invoke('ai:writeCaption', args) as Promise<CaptionFile>,
+    saveCaption: (videoPath: string, caption: CaptionFile, overwrite?: boolean) =>
+      ipcRenderer.invoke('ai:saveCaption', videoPath, caption, overwrite) as Promise<string>
+  },
   media: {
     probe: (filePath: string) =>
       ipcRenderer.invoke('media:probe', filePath) as Promise<ProbedMedia>,

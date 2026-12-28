@@ -28,6 +28,9 @@ extraResources:
     to: icon.png
   - from: build/icon.ico
     to: icon.ico
+  # v0.17.0：MCP 連接器安裝檔（設定頁「取得連接器」）
+  - from: mcp/PuffinPuff-Connector.mcpb
+    to: PuffinPuff-Connector.mcpb
   # 內建憑證（公開版核心差異）：secrets-public/ 只放 production 可公開的憑證
   # TikTok 目前是 sandbox 憑證，等 TikTok 正式審核過、切 production 後才放進來
   - from: secrets-public

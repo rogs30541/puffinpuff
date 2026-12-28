@@ -1,3 +1,5 @@
+import { buildCaptionIndex } from '../lib/captionReader';
+import { applyCaption } from '../../shared/captionFile';
 import { dialog, ipcMain, BrowserWindow } from 'electron';
 import { readdirSync, statSync, existsSync } from 'node:fs';
 import { basename, dirname, extname, join } from 'node:path';
@@ -118,7 +120,8 @@ function scanFolderForVideos(inputPath: string): { folderPath: string; files: Fo
         name: fileName,
         sizeBytes: stat.size,
         modifiedAt: stat.mtimeMs,
-        ...buildCoverIndex(folderPath)(fileName)
+        ...buildCoverIndex(folderPath)(fileName),
+        ...buildCaptionIndex(folderPath)(fileName)
       }]
     };
   }
@@ -131,6 +134,7 @@ function scanFolderForVideos(inputPath: string): { folderPath: string; files: Fo
   const entries = readdirSync(folderPath, { withFileTypes: true });
   const videos: FolderVideoFile[] = [];
   const coverFor = buildCoverIndex(folderPath);
+  const captionFor = buildCaptionIndex(folderPath);
 
   for (const entry of entries) {
     if (!entry.isFile()) continue;
@@ -144,7 +148,8 @@ function scanFolderForVideos(inputPath: string): { folderPath: string; files: Fo
       name: entry.name,
       sizeBytes: fileStat.size,
       modifiedAt: fileStat.mtimeMs,
-      ...coverFor(entry.name)
+      ...coverFor(entry.name),
+      ...captionFor(entry.name)
     });
   }
 
@@ -249,11 +254,12 @@ export function registerScheduleHandlers(): void {
           row.targetAccounts
         );
         content.perPlatform.youtube.coverPath = covers.get(row);
+        const withCaption = applyCaption(content, row.caption);
         const id = createScheduledPost({
           filePath: row.videoPath,
           fileName: row.videoPath.split(/[\\/]/).pop() ?? 'video.mp4',
           thumbnailPath: null,
-          content,
+          content: withCaption,
           scheduledAt: row.scheduledAt
         });
         ids.push(id);

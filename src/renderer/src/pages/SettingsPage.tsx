@@ -31,6 +31,8 @@ import {
 } from '@tabler/icons-react';
 import { FEATURE_FLAGS, type GcResult, type MetaTokenRefreshResult, type MetaUserTokenInfo } from '../../../shared/types';
 import { TunnelConfigCard } from '../components/TunnelConfigCard';
+import { AiSettingsCard } from '../components/AiSettingsCard';
+import { McpConnectorCard } from '../components/McpConnectorCard';
 import { CredentialsCard } from '../components/CredentialsCard';
 
 interface SystemStats {
@@ -671,6 +673,10 @@ export function SettingsPage() {
 
       {/* === v0.5.0：IG 隧道工具（含 Named Tunnel 設定）=== */}
       <CredentialsCard />
+
+      <AiSettingsCard />
+
+      <McpConnectorCard />
 
       {FEATURE_FLAGS.META_UI_ENABLED && <TunnelConfigCard />}
 

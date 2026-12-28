@@ -1,0 +1,78 @@
+{
+  "manifest_version": "0.3",
+  "name": "puffinpuff",
+  "display_name": "海鸚泡芙 PuffinPuff",
+  "version": "0.17.0",
+  "description": "用自然語言指揮海鸚泡芙：看影片、寫同檔名貼文檔、立即發 YouTube、排程、改時間、取消排程、查發布進度。",
+  "long_description": "海鸚泡芙的 Claude 桌面版連接器。透過本機控制服務（127.0.0.1:39890，金鑰存在 App 使用者資料夾）操作 App。目前只發 YouTube，TikTok 即將開放。需要海鸚泡芙 v0.17.0 以上並保持開啟。",
+  "author": {
+    "name": "PuffinPuff",
+    "url": "https://github.com/rogs30541/puffinpuff-releases"
+  },
+  "server": {
+    "type": "node",
+    "entry_point": "server.mjs",
+    "mcp_config": {
+      "command": "node",
+      "args": [
+        "${__dirname}/server.mjs"
+      ]
+    }
+  },
+  "tools": [
+    {
+      "name": "get_status",
+      "description": "海鸚泡芙狀態：版本、各平台開放狀態（目前只發 YouTube）、App 內 AI 寫貼文是否設定"
+    },
+    {
+      "name": "list_accounts",
+      "description": "列出已連結、可發的帳號（id、平台、名稱）"
+    },
+    {
+      "name": "list_presets",
+      "description": "列出帳號組合（每組對應哪個 YouTube 頻道）"
+    },
+    {
+      "name": "inspect_video",
+      "description": "看一支影片：解析度、長度、會發成 Shorts 還是一般影片、平台規格檢查，以及影片旁同檔名貼文檔的內容。寫貼文前先看這個"
+    },
+    {
+      "name": "save_caption_file",
+      "description": "把你寫好的貼文存成影片旁的同檔名 .txt（之後發布、批量排程、監聽資料夾都會自動讀）。不會覆蓋既有檔，除非 overwrite=true（覆蓋前先問使用者）。只能用使用者給的資料寫，不要自己補數字、法條或案例"
+    },
+    {
+      "name": "publish_now",
+      "description": "立刻把影片發到 YouTube（對外公開動作）。呼叫前先把標題、說明、頻道、公開或不公開講給使用者確認。回傳 jobId，用 get_publish_status 查進度"
+    },
+    {
+      "name": "get_publish_status",
+      "description": "查發布進度；給 jobId 查單筆，不給列出進行中的全部"
+    },
+    {
+      "name": "schedule_post",
+      "description": "排程把影片發到 YouTube。scheduledAt 用含時區的 ISO 時間（台灣：+08:00）。建立前先跟使用者確認時間、標題、頻道"
+    },
+    {
+      "name": "list_schedules",
+      "description": "列出排程中的貼文（id、時間、標題、檔名）"
+    },
+    {
+      "name": "reschedule_post",
+      "description": "改一筆排程的發布時間"
+    },
+    {
+      "name": "cancel_schedule",
+      "description": "取消一筆排程（先跟使用者確認）"
+    },
+    {
+      "name": "list_history",
+      "description": "最近發過或失敗的貼文"
+    }
+  ],
+  "compatibility": {
+    "platforms": [
+      "win32",
+      "darwin"
+    ]
+  }
+}

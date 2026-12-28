@@ -48,6 +48,8 @@ import {
 /** v0.16.0：單圖／多圖只給 FB／IG 用，Meta 隱藏時一起隱藏 */
 const IMAGE_MODES_ENABLED = isPlatformOn('facebook') || isPlatformOn('instagram');
 import { getLastPresetId } from '../lib/accountPresets';
+import { applyCaption } from '../../../shared/captionFile';
+import { AiCaptionCard } from '../components/AiCaptionCard';
 import { ContentEditor } from '../components/ContentEditor';
 import { PublishProgress } from '../components/PublishProgress';
 import { TemplateApplyBar } from '../components/TemplateApplyBar';
@@ -265,15 +267,19 @@ export function PublishPage({ draftIdToLoad, onDraftLoaded }: PublishPageProps =
           }
         };
         if (preset) c = applyPreset(c, preset, accounts);
-        if (!c.common.title.includes('{檔名}')) return c;
-        return {
-          ...c,
-          common: {
-            ...c.common,
-            title: substituteTitleFilename(c.common.title, result.spec.fileName)
-          }
-        };
+        if (c.common.title.includes('{檔名}')) {
+          c = { ...c, common: { ...c.common, title: substituteTitleFilename(c.common.title, result.spec.fileName) } };
+        }
+        // v0.17.0：影片旁有同檔名貼文檔就直接帶入
+        return applyCaption(c, result.caption);
       });
+      if (result.caption && result.captionPath) {
+        notifications.show({
+          title: '已帶入同檔名貼文',
+          message: result.captionPath.split(/[\\/]/).pop(),
+          color: 'mint'
+        });
+      }
       setEditorRev((n) => n + 1);
     } catch (e) {
       notifications.show({
@@ -621,6 +627,18 @@ export function PublishPage({ draftIdToLoad, onDraftLoaded }: PublishPageProps =
             })}
           />
         </Card>
+      )}
+
+      {!activeJob && media && media.spec.type === 'video' && (
+        <AiCaptionCard
+          videoPath={media.spec.filePath}
+          content={content}
+          hasCaptionFile={!!media.caption}
+          onApply={(c) => {
+            setContent((prev) => applyCaption(prev, c));
+            setEditorRev((r) => r + 1);
+          }}
+        />
       )}
 
       {!activeJob && media && (

@@ -20,6 +20,9 @@ extraResources:
     to: icon.png
   - from: build/icon.ico
     to: icon.ico
+  # v0.17.0：MCP 連接器安裝檔（設定頁「取得連接器」）
+  - from: mcp/PuffinPuff-Connector.mcpb
+    to: PuffinPuff-Connector.mcpb
 
 # native module / 含 binary 的依賴必須解壓出 asar 才能執行
 asarUnpack:

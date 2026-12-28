@@ -1,3 +1,5 @@
+import { findCaptionFor } from './captionReader';
+import { applyCaption } from '../../shared/captionFile';
 /**
  * v0.4.1：資料夾監聽服務
  *
@@ -16,7 +18,7 @@
  */
 
 import { existsSync, mkdirSync, renameSync, statSync, watch, readdirSync, type FSWatcher } from 'node:fs';
-import { join, extname, basename, sep as pathSep } from 'node:path';
+import { join, extname, basename, dirname, sep as pathSep } from 'node:path';
 import { listWatchedFolders, advanceWatchedFolderAfterProcess, getWatchedFolderById } from './watchedFoldersRepo';
 import { createScheduledPost } from './scheduler';
 import { notifySimple } from './notifyService';
@@ -106,6 +108,15 @@ function moveToProcessed(watcher: WatchedFolder, filePath: string): string {
   }
 }
 
+function moveCaptionNextTo(captionPath: string, videoPath: string): void {
+  const target = join(dirname(videoPath), basename(videoPath, extname(videoPath)) + extname(captionPath));
+  try {
+    if (!existsSync(target)) renameSync(captionPath, target);
+  } catch (e) {
+    console.warn('[watcher] move caption failed:', (e as Error).message);
+  }
+}
+
 function isFileStable(filePath: string): boolean {
   try {
     const s1 = statSync(filePath);
@@ -131,13 +142,16 @@ async function processNewFile(watcher: WatchedFolder, filePath: string): Promise
   console.log(`[watcher #${watcher.id}] processing new file: ${fileName}`);
 
   try {
-    const content = buildContent(watcher, fileName);
+    const found = findCaptionFor(filePath);
+    const content = applyCaption(buildContent(watcher, fileName), found?.caption);
     const scheduledAt = watcher.nextScheduleAt;
     // 若已過期 → 從現在 + 1 分鐘
     const finalScheduledAt = scheduledAt < Date.now() ? Date.now() + 60_000 : scheduledAt;
 
     // 移檔到 _processed（避免重複處理 + 留紀錄）
     const newFilePath = moveToProcessed(watcher, filePath);
+    // 貼文檔跟著影片搬，檔名對齊搬過去的影片
+    if (found && newFilePath !== filePath) moveCaptionNextTo(found.captionPath, newFilePath);
 
     createScheduledPost({
       filePath: newFilePath,

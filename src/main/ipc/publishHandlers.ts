@@ -548,7 +548,7 @@ function runUnimplemented(job: RunningJob, platform: PlatformKey): void {
  * 啟動發布工作（核心邏輯，可被 IPC handler 或 scheduler trigger 呼叫）
  * @param existingPostId 若提供，則不建立新 post（用於排程觸發場景）
  */
-function startPublishJob(
+export function startPublishJob(
   args: PublishStartArgs,
   webContents: Electron.WebContents,
   existingPostId?: number

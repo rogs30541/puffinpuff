@@ -1,3 +1,5 @@
+import type { CaptionFile } from './captionFile';
+export type { CaptionFile, CaptionPart } from './captionFile';
 export type Platform = 'youtube' | 'facebook' | 'instagram' | 'threads' | 'tiktok' | 'tiktok';
 
 /**
@@ -254,6 +256,9 @@ export interface ProbedMedia {
   spec: MediaSpec;
   thumbnailPath: string | null;
   validations: PlatformValidation[];
+  /** v0.17.0：影片旁的同檔名貼文檔（a.mp4 ↔ a.txt） */
+  captionPath?: string;
+  caption?: CaptionFile;
 }
 
 export type Privacy = 'public' | 'private';
@@ -543,6 +548,8 @@ export interface BulkScheduleRow {
   videoPath: string;
   /** YouTube 封面原圖路徑；建立排程時會複製一份 */
   coverPath?: string;
+  /** v0.17.0：這支影片自己的貼文（同檔名貼文檔或 AI 代寫），建立排程時蓋過共用文案 */
+  caption?: CaptionFile;
   title: string;
   description: string;
   hashtags: string;
@@ -569,6 +576,9 @@ export interface FolderVideoFile {
   modifiedAt: number;
   /** 同資料夾、同檔名的圖片，可當 YouTube 封面 */
   coverPath?: string;
+  /** v0.17.0：同資料夾、同檔名的貼文檔 */
+  captionPath?: string;
+  caption?: CaptionFile;
 }
 
 export interface FolderScanResult {
@@ -896,6 +906,19 @@ export interface PuffinAPI {
     getMetaConfigId(): Promise<string>;
     authorize(platform: Platform, metaConfigId?: string): Promise<EngagementResult<void>>;
   };
+  mcp: {
+    status(): Promise<{ port: number; connectorAvailable: boolean }>;
+    /** 複製連接器安裝檔到「下載」並打開資料夾，回傳路徑 */
+    saveConnector(): Promise<string>;
+  };
+  ai: {
+    getConfig(): Promise<AiConfigPublic>;
+    setConfig(input: { provider: AiProvider; model: string; apiKey?: string }): Promise<AiConfigPublic>;
+    clearKey(): Promise<void>;
+    writeCaption(args: WriteCaptionArgs): Promise<CaptionFile>;
+    /** 存成影片旁的同檔名 .txt，回傳路徑 */
+    saveCaption(videoPath: string, caption: CaptionFile, overwrite?: boolean): Promise<string>;
+  };
   media: {
     probe(filePath: string): Promise<ProbedMedia>;
     getPathForFile(file: File): string;
@@ -1069,4 +1092,18 @@ export interface PuffinAPI {
     /** v0.3.0：批量建立圖文排程 */
     bulkCreateImagePosts(rows: ImagePostBulkRow[]): Promise<number[]>;
   };
+}
+
+/* v0.17.0：App 內 AI 寫貼文 */
+export type AiProvider = 'anthropic' | 'openai';
+export interface AiConfigPublic {
+  provider: AiProvider;
+  model: string;
+  hasKey: boolean;
+}
+export interface WriteCaptionArgs {
+  videoPath: string;
+  hint?: string;
+  styleReference?: string;
+  platforms?: ('youtube' | 'tiktok')[];
 }

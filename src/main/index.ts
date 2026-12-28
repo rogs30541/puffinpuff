@@ -17,6 +17,8 @@ import contextMenu from 'electron-context-menu';
 import { closeDatabase, initDatabase } from './lib/database';
 import { registerAccountsHandlers } from './ipc/accountsHandlers';
 import { registerMediaHandlers } from './ipc/mediaHandlers';
+import { registerAiHandlers } from './ipc/aiHandlers';
+import { startControlServer, stopControlServer } from './lib/controlServer';
 import { registerPublishHandlers } from './ipc/publishHandlers';
 import { registerPostsHandlers } from './ipc/postsHandlers';
 import { registerScheduleHandlers } from './ipc/scheduleHandlers';
@@ -299,6 +301,7 @@ app.whenReady().then(async () => {
   ipcMain.handle('app:ping', () => 'pong from main 🐧');
   registerAccountsHandlers();
   registerMediaHandlers();
+  registerAiHandlers();
   registerPublishHandlers();
   registerPostsHandlers();
   registerScheduleHandlers();
@@ -313,6 +316,7 @@ app.whenReady().then(async () => {
 
   bootstrapSchedulesFromDB();
   startAllWatchers(); // v0.4.1：監聽資料夾
+  startControlServer(); // v0.17.0：MCP 連接器
 
   // 啟動時做一次快取 GC（不阻塞，背景跑）
   // 30 天沒被讀取的轉檔暫存 / 90 天沒讀取的縮圖會自動清掉
@@ -351,6 +355,7 @@ app.on('before-quit', () => {
   isQuitting = true;
   shutdownScheduler();
   stopMetaTokenRefreshSchedule();
+  stopControlServer();
   stopAllWatchers();
   closeDatabase();
   // v0.8.0：關掉 named tunnel singleton（常駐 cloudflared + server）

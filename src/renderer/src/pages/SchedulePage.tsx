@@ -54,6 +54,7 @@ import {
   type AccountPublic,
   type BulkScheduleRow,
   type FolderVideoFile,
+  type CaptionFile,
   type PostRecord
 } from '../../../shared/types';
 import { getLastPresetId, rememberPreset, useAccountPresets } from '../lib/accountPresets';
@@ -61,6 +62,7 @@ import { VideoPreviewModal } from '../components/VideoPreviewModal';
 import { ImagePostBulkModal } from '../components/ImagePostBulkModal';
 import { WatchersModal } from '../components/WatchersModal';
 import { TemplateApplyBar } from '../components/TemplateApplyBar';
+import { AiBatchCaptionButton } from '../components/AiBatchCaptionButton';
 
 /** v0.16.0：批量影片可選的平台＝目前開放的；圖文只有 FB／IG，Meta 隱藏時整個藏起來 */
 const BULK_PLATFORMS = (['youtube', 'facebook', 'instagram'] as const).filter((p) => isPlatformOn(p));
@@ -269,6 +271,12 @@ function BulkImportModal({ opened, onClose, onImported }: BulkImportModalProps) 
 
   // 同檔名圖片自動當 YouTube 封面
   const [useCovers, setUseCovers] = useState(true);
+  // v0.17.0：每支影片自己的貼文（同檔名貼文檔；AI 代寫的放 captionOverrides）
+  const [useCaptions, setUseCaptions] = useState(true);
+  const [captionOverrides, setCaptionOverrides] = useState<Record<string, CaptionFile>>({});
+  const captionOf = (f: FolderVideoFile): CaptionFile | undefined =>
+    captionOverrides[f.path] ?? (useCaptions ? f.caption : undefined);
+  const captionCount = files.filter((f) => f.caption).length;
   const coverCount = files.filter((f) => f.coverPath).length;
   const showCovers = platforms.includes('youtube') && coverCount > 0;
 
@@ -316,7 +324,12 @@ function BulkImportModal({ opened, onClose, onImported }: BulkImportModalProps) 
     return files.map((file, idx) => {
       // 用標題模板替換 {檔名}（檔名自動去副檔名）
       const baseTitle = substituteTitleFilename(titleTemplate, file.name);
-      const title = titleOverrides[file.path] ?? baseTitle;
+      const ownCaption = captionOf(file);
+      const title = titleOverrides[file.path] ?? ownCaption?.common.title ?? baseTitle;
+      // 表格裡手改過的標題優先，不被貼文檔蓋掉
+      const caption = ownCaption && titleOverrides[file.path] !== undefined
+        ? { ...ownCaption, common: { ...ownCaption.common, title: undefined } }
+        : ownCaption;
       const scheduledAt = computeScheduledAt(idx);
       const errors: string[] = [];
       const warnings: string[] = [];
@@ -337,6 +350,7 @@ function BulkImportModal({ opened, onClose, onImported }: BulkImportModalProps) 
         rowIndex: idx + 1,
         videoPath: file.path,
         coverPath: useCovers && platforms.includes('youtube') ? file.coverPath : undefined,
+        caption,
         title,
         description,
         hashtags,
@@ -366,6 +380,8 @@ function BulkImportModal({ opened, onClose, onImported }: BulkImportModalProps) 
     skipWeekends,
     platforms,
     useCovers,
+    useCaptions,
+    captionOverrides,
     privacy,
     description,
     hashtags,
@@ -805,6 +821,25 @@ function BulkImportModal({ opened, onClose, onImported }: BulkImportModalProps) 
                     color="mint"
                   />
                 )}
+
+                <Checkbox
+                  label="用同檔名的貼文檔（.txt／.md）當每支影片的貼文"
+                  description={
+                    captionCount > 0
+                      ? `${files.length} 支影片中有 ${captionCount} 支找到貼文檔，那幾支用檔案裡的標題與內文，其餘用下面的共用文案`
+                      : '沒找到同檔名的貼文檔。例：0105.mp4 旁邊放 0105.txt，第一行標題、後面內文，可用 [YouTube]、[TikTok] 分平台寫'
+                  }
+                  checked={useCaptions && captionCount > 0}
+                  disabled={captionCount === 0}
+                  onChange={(e) => setUseCaptions(e.currentTarget.checked)}
+                  color="mint"
+                />
+
+                <AiBatchCaptionButton
+                  files={files.filter((f) => !f.caption && !captionOverrides[f.path])}
+                  styleReference={description}
+                  onWritten={(path, c) => setCaptionOverrides((m) => ({ ...m, [path]: c }))}
+                />
 
                 <TextInput
                   label="標題模板"
