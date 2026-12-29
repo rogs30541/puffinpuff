@@ -495,7 +495,7 @@ export function PublishPage({ draftIdToLoad, onDraftLoaded }: PublishPageProps =
       {!activeJob && !media && (
         <Stack gap="xs">
           <Text size="sm" c="dimmed" ta="center">
-            {contentMode === 'video-reels' && (IMAGE_MODES_ENABLED ? '拖入 .mp4 / .mov 影片檔（建議 9:16 直立、3-180 秒）' : '拖入 .mp4 / .mov 影片檔（直式發成 Shorts、橫式發成一般影片，會自動判斷）')}
+            {contentMode === 'video-reels' && (IMAGE_MODES_ENABLED ? '拖入 .mp4 / .mov 影片檔（建議 9:16 直立、3-180 秒）' : '拖入 .mp4 / .mov 影片檔（直式 180 秒內發成 Shorts，超過 180 秒或橫式發成一般影片，會自動判斷）')}
             {contentMode === 'image-post' && '拖入 .jpg / .png 單張圖（建議 1080×1080 以上）'}
             {contentMode === 'carousel' && '拖入第一張圖（.jpg/.png），稍後在編輯區補上其他 1-9 張'}
           </Text>

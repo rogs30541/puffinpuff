@@ -2,9 +2,9 @@
   "manifest_version": "0.3",
   "name": "puffinpuff",
   "display_name": "海鸚泡芙 PuffinPuff",
-  "version": "0.17.0",
+  "version": "0.17.1",
   "description": "用自然語言指揮海鸚泡芙：看影片、寫同檔名貼文檔、立即發 YouTube、排程、改時間、取消排程、查發布進度。",
-  "long_description": "海鸚泡芙的 Claude 桌面版連接器。透過本機控制服務（127.0.0.1:39890，金鑰存在 App 使用者資料夾）操作 App。目前只發 YouTube，TikTok 即將開放。需要海鸚泡芙 v0.17.0 以上並保持開啟。",
+  "long_description": "海鸚泡芙的 Claude 桌面版連接器。透過本機控制服務（127.0.0.1:39890，金鑰存在 App 使用者資料夾）操作 App。目前只發 YouTube，TikTok 即將開放。需要海鸚泡芙 v0.17.1 以上並保持開啟。",
   "author": {
     "name": "PuffinPuff",
     "url": "https://github.com/rogs30541/puffinpuff-releases"

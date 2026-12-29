@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { basename, extname } from 'node:path';
 import { setPublishTrigger } from '../lib/scheduler';
 import { notifyPublishComplete } from '../lib/notifyService';
-import { needsInstagramCompress, probeMedia, validateForPlatforms } from '../lib/mediaProbe';
+import { needsInstagramCompress, probeMedia, validateForPlatforms, isYouTubeShort } from '../lib/mediaProbe';
 import { igMaxVideoMbps, transcodeForSocial } from '../lib/transcoder';
 import {
   listAccountsByPlatform,
@@ -696,10 +696,10 @@ export function startPublishJob(
           try {
             const spec = await probeMedia(args.filePath);
             if (spec.type === 'video') {
-              if (spec.width > spec.height) {
+              if (!isYouTubeShort(spec)) {
                 ytIsShort = false;
                 console.log(
-                  `[publish] 偵測為橫式影片（${spec.width}×${spec.height}）→ YouTube 以一般影片上傳（原檔）`
+                  `[publish] ${spec.width}×${spec.height}、${Math.round(spec.durationSec)} 秒 → YouTube 以一般影片上傳（原檔）`
                 );
               }
               const validations = validateForPlatforms(spec);

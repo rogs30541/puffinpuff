@@ -213,6 +213,17 @@ export function needsInstagramCompress(spec: VideoSpec): boolean {
   );
 }
 
+/** YouTube Shorts 長度上限（秒） */
+export const YT_SHORTS_MAX_SEC = 180;
+
+/**
+ * v0.17.1：YouTube 要不要發成 Shorts——只看長度：直式／方形且 ≤ 180 秒才是 Shorts；
+ * 超過 180 秒的直式影片改發一般影片（用原檔、不限 3 分鐘）。橫式一律一般影片。
+ */
+export function isYouTubeShort(spec: VideoSpec): boolean {
+  return spec.width <= spec.height && spec.durationSec <= YT_SHORTS_MAX_SEC;
+}
+
 export function validateForPlatforms(spec: MediaSpec): PlatformValidation[] {
   if (spec.type !== 'video') {
     return (['youtube', 'facebook', 'instagram'] as const).map((p) => ({
@@ -226,12 +237,13 @@ export function validateForPlatforms(spec: MediaSpec): PlatformValidation[] {
   // v0.12.0：橫式影片（寬 > 高）→ YouTube 走「一般影片」而非 Shorts：
   //   不限 9:16、不限 180 秒、不轉檔用原檔（FB/IG Reels 仍要求 9:16）
   const isLandscape = spec.width > spec.height;
+  const ytRegular = !isYouTubeShort(spec);
 
   return (Object.keys(PLATFORM_SPECS) as Array<keyof typeof PLATFORM_SPECS>).map(
     (platform) => {
       const target = PLATFORM_SPECS[platform];
 
-      if (platform === 'youtube' && isLandscape) {
+      if (platform === 'youtube' && ytRegular) {
         const reasons: string[] = [];
         const sizeMB = spec.fileSizeBytes / (1024 * 1024);
         if (sizeMB > target.maxSizeMB) {
@@ -245,7 +257,9 @@ export function validateForPlatforms(spec: MediaSpec): PlatformValidation[] {
           compatible: reasons.length === 0,
           needsTranscode: false,
           reasons,
-          note: `偵測為橫式（${spec.aspectRatio}）→ 以一般影片上傳（非 Shorts），用原檔、不限 3 分鐘；YouTube 未驗證帳號單片上限 15 分鐘`
+          note: isLandscape
+            ? `偵測為橫式（${spec.aspectRatio}）→ 以一般影片上傳（非 Shorts），用原檔、不限 3 分鐘；YouTube 未驗證帳號單片上限 15 分鐘`
+            : `直式但長 ${Math.round(spec.durationSec)} 秒（超過 ${YT_SHORTS_MAX_SEC} 秒）→ 以一般影片上傳（非 Shorts），用原檔；YouTube 未驗證帳號單片上限 15 分鐘`
         };
       }
 

@@ -15,7 +15,7 @@ import { listAccounts, getAccountById } from './accountsRepo';
 import { listPresets } from './presetsRepo';
 import { getPost, listPosts } from './postsRepo';
 import { cancelScheduledPost, createScheduledPost, retimeScheduledPost } from './scheduler';
-import { probeMedia, validateForPlatforms } from './mediaProbe';
+import { isYouTubeShort, probeMedia, validateForPlatforms } from './mediaProbe';
 import { findCaptionFor } from './captionReader';
 import { importCover } from './covers';
 import { getAiConfig } from './aiWriter';
@@ -188,7 +188,7 @@ const ACTIONS: Record<string, Handler> = {
     const found = findCaptionFor(videoPath);
     return {
       spec,
-      youtubeKind: spec.type === 'video' ? (spec.height > spec.width ? 'Shorts（直式）' : '一般影片（橫式）') : null,
+      youtubeKind: spec.type === 'video' ? (isYouTubeShort(spec) ? 'Shorts（直式、180 秒內）' : spec.width > spec.height ? '一般影片（橫式）' : '一般影片（直式但超過 180 秒）') : null,
       validations: validateForPlatforms(spec).filter((v) => isPlatformOn(v.platform)),
       captionFile: found ? { path: found.captionPath, caption: found.caption } : null
     };
